@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
-<title>Diary Nova Gym</title>
+<title>Novalift</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
@@ -35,9 +35,31 @@ h3{font-size:17px;font-weight:600;margin:0}
 p{margin:0}
 a{color:var(--link)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* apertura: el diario aparece, el disco gira, la flecha sube y sale el nombre */
+#splash{position:fixed;inset:0;z-index:100;background:#15181d;display:flex;align-items:center;justify-content:center;animation:splOut .45s ease 2.15s forwards}
+.spl{display:flex;align-items:center}
+.splm{width:84px;height:84px;flex:none;overflow:visible}
+.splm .bk,.splm .pl,.splm .ahk,.splm .ah{transform-box:fill-box;transform-origin:center}
+.splm .bk{animation:splIn .5s cubic-bezier(.2,.8,.2,1) both}
+.splm .pl{animation:splSpin .7s cubic-bezier(.2,.8,.2,1) .12s both}
+.splm .ak,.splm .aw{stroke-dasharray:1;stroke-dashoffset:1;animation:splDraw .55s cubic-bezier(.5,0,.2,1) .5s forwards}
+.splm .ahk,.splm .ah{animation:splPop .3s cubic-bezier(.3,1.6,.5,1) 1s both}
+.splw{display:block;overflow:hidden;white-space:nowrap;max-width:0;margin-left:0;opacity:0;font:800 36px/1.1 Outfit,system-ui,sans-serif;color:#fff;letter-spacing:-.01em;animation:splWord .6s cubic-bezier(.3,.7,.2,1) 1.2s forwards}
+.splw em{font-style:normal;color:#ffd60a}
+@keyframes splIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes splSpin{from{opacity:0;transform:rotate(-150deg) scale(.6)}to{opacity:1;transform:none}}
+@keyframes splDraw{to{stroke-dashoffset:0}}
+@keyframes splPop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+@keyframes splWord{from{max-width:0;margin-left:0;opacity:0}to{max-width:300px;margin-left:16px;opacity:1}}
+@keyframes splOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#splash{display:none}}
+@media (max-width:370px){.splw{font-size:31px}.splm{width:72px;height:72px}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="spl"><svg class="splm" viewBox="91 80 390 390" aria-hidden="true"><defs><radialGradient id="nlbg" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#262a33"/><stop offset=".6" stop-color="#14161b"/><stop offset="1" stop-color="#0c0d10"/></radialGradient>
+<linearGradient id="nly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe14a"/><stop offset="1" stop-color="#ffc400"/></linearGradient></defs><g class="bk"><rect x="120" y="98" width="214" height="288" rx="26" fill="#b88a00"/><rect x="104" y="84" width="214" height="288" rx="26" fill="url(#nly)"/><rect x="138" y="84" width="11" height="288" fill="#000" fill-opacity=".16"/><rect x="162" y="108" width="134" height="240" rx="14" fill="#1d1f14"/></g><g class="ar"><path class="ak" d="M176.0 238.0 L214.0 192.0 L240.0 214.0 L298.0 144.0" fill="none" stroke="#121418" stroke-width="48" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/><polygon class="ahk" points="327.3,108.6 325.7,167.0 270.3,121.0" fill="#121418" stroke="#121418" stroke-width="22" stroke-linejoin="round"/><path class="aw" d="M176.0 238.0 L214.0 192.0 L240.0 214.0 L298.0 144.0" fill="none" stroke="url(#nly)" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/><polygon class="ah" points="327.3,108.6 325.7,167.0 270.3,121.0" fill="url(#nly)" stroke="url(#nly)" stroke-width="6" stroke-linejoin="round"/></g><g class="pl"><circle cx="342" cy="340" r="126" fill="#121418"/><circle cx="342" cy="340" r="112" fill="url(#nly)"/><circle cx="342" cy="340" r="98.6" fill="none" stroke="#8a6500" stroke-opacity="0.5" stroke-width="3.9"/><path d="M306.2 277.9 A71.7 71.7 0 0 1 377.8 277.9" fill="none" stroke="#121418" stroke-width="19.0" stroke-linecap="round"/><path d="M413.7 340.0 A71.7 71.7 0 0 1 377.8 402.1" fill="none" stroke="#121418" stroke-width="19.0" stroke-linecap="round"/><path d="M306.2 402.1 A71.7 71.7 0 0 1 270.3 340.0" fill="none" stroke="#121418" stroke-width="19.0" stroke-linecap="round"/><circle cx="342" cy="340" r="33.6" fill="#e0a800"/><circle cx="342" cy="340" r="19.0" fill="#121418"/><text x="342" y="419.5" text-anchor="middle" font-family="Outfit,Arial Black,Arial,sans-serif" font-weight="800" font-size="21.3" fill="#121418" letter-spacing="1">20 KG</text></g></svg><span class="splw">Nova<em>lift</em></span></div></div>
+<script>(function(){var s=document.getElementById('splash');if(!s)return;var k=function(){if(s.parentNode)s.parentNode.removeChild(s);};s.addEventListener('click',k);setTimeout(k,2900);})();</script>
 <style>
 #app{max-width:760px;margin:0 auto;padding:0 16px calc(120px + env(safe-area-inset-bottom,0px))}
 body.hasmini #app{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
@@ -388,6 +410,66 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
 .scan{position:relative;border-radius:18px;overflow:hidden;background:#000}
 .scan video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .scanline{position:absolute;left:12%;right:12%;top:50%;height:2px;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+#login{position:fixed;inset:0;z-index:80;background:radial-gradient(120% 70% at 50% 0%,#1d2a52 0%,var(--bg) 60%);overflow-y:auto;display:flex;justify-content:center}
+.lgin{width:100%;max-width:420px;padding:48px 22px calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.lglogo{width:72px;height:72px;border-radius:18px;align-self:center}
+#login h1{text-align:center;font-size:30px}
+.lgsub{text-align:center;color:var(--mut);margin-bottom:8px}
+.lggoo{background:#fff;color:#1f1f1f;min-height:54px;font-size:17px}
+.lgor{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:14px}
+.lgor::before,.lgor::after{content:"";flex:1;height:1px;background:var(--line)}
+.lgok{color:var(--grn);font-weight:600}
+.lgy{color:var(--acc)}
+#login .link{align-self:center}
+.lgskip{color:var(--mut)!important;font-weight:500!important;font-size:14px;margin-top:6px}
+/* pasos */
+.stp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.stbtn{border:0;background:none;padding:0;display:block;color:inherit}
+.string{display:block}
+.string .stv{font:800 25px Outfit,system-ui,sans-serif;fill:var(--ink)}
+.string .sts{font:500 13px Outfit,system-ui,sans-serif;fill:var(--mut)}
+.stside{display:flex;flex-direction:column;gap:12px}
+.str{display:flex;align-items:baseline;gap:6px;margin-bottom:5px;font-size:14px}
+.str span{flex:1;color:var(--mut);font-weight:600}
+.str b{font:700 17px Outfit,system-ui,sans-serif}
+.str small{color:var(--mut);font-size:13px;white-space:nowrap}
+.stw .w7 .trk{height:110px}
+@media (max-width:360px){.stp{grid-template-columns:minmax(0,1fr)}.stbtn{justify-self:center}}
+/* bienvenida */
+#onb{position:fixed;inset:0;z-index:79;background:radial-gradient(120% 70% at 50% 0%,#1d2a52 0%,var(--bg) 60%);overflow-y:auto;display:flex;justify-content:center}
+.obin{width:100%;max-width:460px;padding:22px 20px calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.obtop{display:flex;justify-content:space-between;align-items:center}
+.obdots{display:flex;gap:6px}
+.obdots i{width:28px;height:6px;border-radius:3px;background:var(--card2)}
+.obdots i.on{background:var(--acc)}
+#onb h1{font-size:30px;margin-top:6px}
+#onb .lgsub{text-align:left;margin-bottom:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:999px;padding:4px;gap:4px}
+.seg button{min-height:44px;border:0;border-radius:999px;background:transparent;font-weight:700;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.obcards,.obacts{display:flex;flex-direction:column;gap:8px}
+.obcard{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:18px;border:2px solid transparent;background:var(--card);color:inherit}
+.obcard .ic{color:var(--acc);width:28px;height:28px}
+.obcard span{display:flex;flex-direction:column;gap:2px}
+.obcard b{font-size:17px}
+.obcard small,.obact small{color:var(--mut);font-size:13px}
+.obcard[aria-pressed=true],.obact[aria-pressed=true]{border-color:var(--acc);background:var(--sel)}
+.obact{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px;border-radius:14px;border:2px solid transparent;background:var(--card);color:inherit}
+.obh{margin-top:6px}
+.obwarn{color:var(--amb)!important}
+#onb .link{align-self:center}
+.ftin{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f>span{display:block}
+.sfx{position:relative;display:block}
+.sfx .in{padding-right:34px}
+.sfx span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:600;pointer-events:none}
+details.gman{background:var(--card2);border-radius:16px;padding:4px 14px 12px}
+details.gman summary{cursor:pointer;font-weight:600;color:var(--link);min-height:44px;display:flex;align-items:center}
+/* avisos */
+.avl{display:flex;align-items:center;gap:10px;flex:1;font-weight:600}
+.avl input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.avl span{display:flex;flex-direction:column}
+.avl small{color:var(--mut);font-weight:400;font-size:13px}
 </style>
 <style>
 /* progreso y nutrición */
@@ -481,6 +563,11 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
 </style>
 <div id="sheets"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script src="config.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

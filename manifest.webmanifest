@@ -1,6 +1,6 @@
 {
-  "name": "Diary Nova Gym",
-  "short_name": "Nova Gym",
+  "name": "Novalift",
+  "short_name": "Novalift",
   "description": "Entrenos, pesos de máquinas, cronómetro de descanso y nutrición.",
   "lang": "es",
   "start_url": "./",

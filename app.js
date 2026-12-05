@@ -41,6 +41,10 @@ function monday(d = new Date()){ const x = new Date(d.getFullYear(), d.getMonth(
 
 /* ===== iconos ===== */
 const IC = {
+  fire: '<path d="M12 3c.8 3.4 5.5 5.6 5.5 10.2A5.5 5.5 0 0 1 6.5 13c0-2.6 1.6-4.3 2.7-5.3.2 1.9 1.1 3 2.3 3.3-.8-2.6-.4-5.5.5-8z"/>',
+  walk: '<circle cx="13.5" cy="4.5" r="1.8"/><path d="m9.5 21 2.2-6.2 2.6 2.4V21M8 12.5l2-4.2 3.6 1 1.8 3.2 2.8.9M10 8.3 7.4 9.7 6.5 13"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/>',
   down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>', left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   more: '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
@@ -94,8 +98,11 @@ const CATS = {carne: 'Carne', pescado: 'Pescado y marisco', huevo: 'Huevos', lac
 const VT = {g: 'Saludable', a: 'Con moderación', r: 'Poco recomendable'};
 const NOVA = {1: 'Natural o mínimamente procesado', 2: 'Ingrediente culinario', 3: 'Procesado', 4: 'Ultraprocesado'};
 const RESTS = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
-const ACTS = [[1.2, 'Sedentario: sin ejercicio'], [1.375, 'Ligero: 1-3 días por semana'], [1.55, 'Moderado: 3-5 días por semana'], [1.725, 'Alto: 6-7 días por semana'], [1.9, 'Muy alto: trabajo físico y entreno']];
-const OBJS = [['def', 'Perder grasa (−15 %)'], ['mant', 'Mantener el peso'], ['vol', 'Ganar músculo (+10 %)']];
+const ACTS = [[1.2, 'Sedentario', 'Sin ejercicio, trabajo sentado'], [1.375, 'Actividad ligera', 'Ejercicio 1-3 días por semana'], [1.55, 'Actividad moderada', 'Ejercicio 3-5 días por semana'], [1.725, 'Actividad intensa', 'Ejercicio 6-7 días por semana'], [1.9, 'Muy intensa', 'Ejercicio a diario y trabajo físico']];
+const OBJS = [['vol', 'Ganar masa muscular'], ['def', 'Perder grasa'], ['mant', 'Mantenimiento']];
+const INTS = {vol: [['l', 'Ligero', 0.10], ['m', 'Moderado', 0.15], ['a', 'Agresivo', 0.20], ['x', 'Muy agresivo', 0.25]],
+  def: [['l', 'Ligero', -0.10], ['m', 'Moderado', -0.20], ['a', 'Agresivo', -0.30, 1], ['x', 'Muy agresivo', -0.40, 1]]};
+const INT0 = {vol: 'l', def: 'm'};
 const SRC = {db: 'Base de la app', man: 'Creado por ti', claude: 'Estimado por Claude', etiqueta: 'Leído de la etiqueta'};
 function mkFood(a){
   const [id, n, cat, k, p, c, s, fi, f, sf, sa, nova, fl, un] = a;
@@ -108,8 +115,9 @@ const VSTART = G.starters.map((r, i) => ({id: r.id || 'st' + i, n: r.n, plan: r.
 
 /* ===== estado ===== */
 const DEF = () => ({v: 2, u: 0, wiped: 0,
-  set: {rest: 90, sound: true, vib: true, wake: true, water: 2500, crea: 5, bar: 20},
-  prof: {sex: 'h', age: '', h: '', kg: '', act: 1.55, obj: 'mant'},
+  set: {rest: 90, sound: true, vib: true, wake: true, water: 2500, crea: 5, bar: 20, units: 'met', pasos: {d: 8000, w: 56000, m: 240000},
+    av: {on: false, crea: {on: true, t: '21:00'}, agua: {on: true, t: '20:00'}, prot: {on: true, t: '21:30'}}},
+  prof: {sex: 'h', age: '', h: '', kg: '', act: 1.55, obj: 'mant', int: '', bf: ''},
   goal: {k: 2500, p: 150, c: 290, f: 80, src: 'prov'},
   exm: {}, cex: [], hid: [], rout: null, bw: [], foods: [], recent: [], lastG: {},
   del: {w: [], d: [], r: [], f: [], x: [], b: []}});
@@ -426,15 +434,41 @@ function dayTot(day){
 const defMeal = () => { const h = new Date().getHours(); return h < 11 ? 'des' : h < 16 ? 'com' : h < 19 ? 'mer' : h < 23 ? 'cen' : 'otr'; };
 const lastBw = () => S.bw.length ? S.bw[S.bw.length - 1].kg : '';
 function creaStreak(){ let n = 0, d = ds(); if (!D[d]?.cr) d = addD(d, -1); while (D[d]?.cr) { n++; d = addD(d, -1); } return n; }
+/* ===== calorías y macros (como la calculadora de FitGeneration) =====
+   Gasto diario = metabolismo basal × actividad. Basal: Mifflin-St Jeor (Harris-Benedict revisada);
+   si sabes tu % de grasa, Tinsley (284 + 25,9 × masa libre de grasa), más fiable si entrenas.
+   Objetivo: superávit de +10 a +25 % para ganar músculo, déficit de −10 a −40 % para perder grasa.
+   Proteína y grasas por kg de peso; el resto, hidratos. */
+const intOf = p => { const list = INTS[p.obj] || []; return list.find(x => x[0] === p.int) || list.find(x => x[0] === INT0[p.obj]) || null; };
 function calcGoals(){
-  const p = S.prof, a = num(p.age), h = num(p.h), kg = num(p.kg) || num(lastBw());
+  const p = S.prof, a = num(p.age), h = num(p.h), kg = num(p.kg) || num(lastBw()), bf = num(p.bf);
   if (!(a > 0 && h > 0 && kg > 0)) return null;
-  const bmr = 10 * kg + 6.25 * h - 5 * a + (p.sex === 'm' ? -161 : 5);
-  const tdee = bmr * (+p.act || 1.55);
-  const k = Math.round(tdee * ({def: 0.85, mant: 1, vol: 1.1}[p.obj] || 1) / 10) * 10;
-  const pg = Math.round(kg * (p.obj === 'def' ? 2.2 : 2)), fg = Math.round(kg * 0.9);
-  return {bmr: Math.round(bmr), tdee: Math.round(tdee), k, p: pg, f: fg, c: Math.max(0, Math.round((k - pg * 4 - fg * 9) / 4))};
+  const ffm = bf >= 3 && bf <= 60 ? kg * (1 - bf / 100) : 0;
+  const bmr = ffm ? 284 + 25.9 * ffm : 10 * kg + 6.25 * h - 5 * a + (p.sex === 'm' ? -161 : 5);
+  const tdee = bmr * (+p.act || 1.55), it = intOf(p), adj = it ? it[2] : 0;
+  const k = Math.round(tdee * (1 + adj) / 10) * 10;
+  const pg = Math.round(kg * ({vol: 2, def: 2, mant: 1.8}[p.obj] || 1.8));
+  const fg = Math.max(Math.round(kg * ({vol: 1, def: 0.8, mant: 0.9}[p.obj] || 0.9)), Math.round(k * 0.2 / 9));
+  return {bmr: Math.round(bmr), tdee: Math.round(tdee), k, p: pg, f: fg, c: Math.max(0, Math.round((k - pg * 4 - fg * 9) / 4)), adj, tins: !!ffm, kg};
 }
+/* si el objetivo es el calculado, se recalcula solo al cambiar el peso o el perfil */
+function autoGoals(){ if (S.goal.src !== 'auto') return false; const g = calcGoals(); if (!g) return false; S.goal = {k: g.k, p: g.p, c: g.c, f: g.f, src: 'auto'}; return true; }
+
+function bwToday(kg){
+  kg = Math.round(kg * 10) / 10; if (!(kg > 20 && kg < 400)) return;
+  const d = ds(), i = S.bw.findIndex(x => x.d === d), last = S.bw[S.bw.length - 1];
+  if (i < 0 && last && Math.abs(last.kg - kg) < 0.05) return;
+  if (i >= 0) S.bw[i].kg = kg; else { S.bw.push({d, kg}); S.bw.sort((a, b) => a.d < b.d ? -1 : 1); }
+}
+/* ===== unidades: métricas o imperiales (peso corporal y estatura) ===== */
+const IMP = () => S.set.units === 'imp';
+const LB = 2.20462;
+const wU = () => IMP() ? 'lb' : 'kg';
+const wTo = kg => IMP() ? kg * LB : kg;
+const wFrom = v => IMP() ? v / LB : v;
+const cmFtIn = cm => { const t = cm / 2.54; let f = Math.floor(t / 12), i = Math.round(t - f * 12); if (i === 12) { f++; i = 0; } return [f, i]; };
+const hTxt = cm => { if (!(cm > 0)) return '—'; if (!IMP()) return `${n0(cm)} cm`; const [f, i] = cmFtIn(cm); return `${f} ft ${i} in`; };
+const wTxt = kg => kg > 0 ? `${n1(wTo(kg))} ${wU()}` : '—';
 
 /* ===== cronómetro de descanso ===== */
 let AC = null, BEEPS = [], SCHED = false;
@@ -824,7 +858,7 @@ function vProgreso(){
   const ws = wlist(), now = Date.now(), d30 = ws.filter(w => now - w.start < 30 * 864e5), wk = weekInfo();
   const lb = S.bw.length ? S.bw[S.bw.length - 1] : null;
   let h = searchBar() + jump([['bwc', 'Peso corporal'], ['mus', 'Músculos'], ['recs', 'Marcas'], ['hist', 'Historial']]);
-  h += `<div class="tiles"><div class="tile"><b>${d30.length}</b><span>entrenos en 30 días</span></div><div class="tile"><b>${n0(wk.vol)}</b><span>kg movidos esta semana</span></div><div class="tile"><b>${wk.streak}</b><span>semanas seguidas</span></div><div class="tile"><b>${lb ? n1(lb.kg) : '—'}</b><span>kg de peso corporal</span></div></div>`;
+  h += `<div class="tiles"><div class="tile"><b>${d30.length}</b><span>entrenos en 30 días</span></div><div class="tile"><b>${n0(wk.vol)}</b><span>kg movidos esta semana</span></div><div class="tile"><b>${wk.streak}</b><span>semanas seguidas</span></div><div class="tile"><b>${lb ? n1(wTo(lb.kg)) : '—'}</b><span>${wU()} de peso corporal</span></div></div>`;
   const m = monday(), weeks = [];
   for (let i = 11; i >= 0; i--) { const s = new Date(m); s.setDate(m.getDate() - 7 * i); const e = new Date(s); e.setDate(s.getDate() + 7); weeks.push({s, c: ws.filter(w => w.start >= s.getTime() && w.start < e.getTime()).length}); }
   const mx = Math.max(3, ...weeks.map(x => x.c));
@@ -832,10 +866,10 @@ function vProgreso(){
   const bw = S.bw; let trend = '';
   if (bw.length >= 2) {
     const la = bw[bw.length - 1], ref = [...bw].reverse().find(x => x.d <= addD(la.d, -28)) || bw[0], dif = la.kg - ref.kg;
-    trend = `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${n1(Math.abs(dif))} kg desde el ${esc(fdd(pd(ref.d)))}`;
-    CH.set('bw', {pts: bw.slice(-120).map(x => ({x: pd(x.d).getTime(), y: x.kg})), unit: 'kg'});
+    trend = `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${n1(Math.abs(wTo(dif)))} ${wU()} desde el ${esc(fdd(pd(ref.d)))}`;
+    CH.set('bw', {pts: bw.slice(-120).map(x => ({x: pd(x.d).getTime(), y: Math.round(wTo(x.kg) * 10) / 10})), unit: wU()});
   }
-  h += `<section class="card" id="bwc"><div class="cardh"><h2 class="sl">Peso corporal</h2>${trend ? `<span class="muted small">${trend}</span>` : ''}</div><div class="bwin"><input class="in" inputmode="decimal" data-f="bwIn" data-enter="bwSave" placeholder="Peso de hoy en kg" aria-label="Peso de hoy en kg" autocomplete="off"><button class="btn acc" data-a="bwSave">Guardar</button></div>${bw.length >= 2 ? '<div class="fig" data-ch="bw"><svg></svg></div>' : `<p class="note">${bw.length ? 'Apunta otro día para ver la gráfica.' : 'Pésate por la mañana, en ayunas: así los datos se pueden comparar.'}</p>`}${bw.length ? `<div>${bw.slice(-4).reverse().map(x => `<div class="bwr"><span>${esc(fday(x.d))}</span><b>${n1(x.kg)} kg</b><button class="icb" data-a="bwDel" data-d="${esc(x.d)}" aria-label="Borrar el peso de ${esc(fday(x.d))}">${ic('x')}</button></div>`).join('')}</div>` : ''}</section>`;
+  h += `<section class="card" id="bwc"><div class="cardh"><h2 class="sl">Peso corporal</h2>${trend ? `<span class="muted small">${trend}</span>` : ''}</div><div class="bwin"><input class="in" inputmode="decimal" data-f="bwIn" data-enter="bwSave" placeholder="Peso de hoy en ${wU()}" aria-label="Peso de hoy en ${wU()}" autocomplete="off"><button class="btn acc" data-a="bwSave">Guardar</button></div>${bw.length >= 2 ? '<div class="fig" data-ch="bw"><svg></svg></div>' : `<p class="note">${bw.length ? 'Apunta otro día para ver la gráfica.' : 'Pésate por la mañana, en ayunas: así los datos se pueden comparar.'}</p>`}${bw.length ? `<div>${bw.slice(-4).reverse().map(x => `<div class="bwr"><span>${esc(fday(x.d))}</span><b>${n1(wTo(x.kg))} ${wU()}</b><button class="icb" data-a="bwDel" data-d="${esc(x.d)}" aria-label="Borrar el peso de ${esc(fday(x.d))}">${ic('x')}</button></div>`).join('')}</div>` : ''}</section>`;
   const ms = {};
   for (const w of d30) for (const e of w.ex) { const gr = (exGet(e.id) || {}).g; if (!gr || gr === 'cardio') continue; ms[gr] = (ms[gr] || 0) + e.sets.filter(s => s.t !== 'w').length; }
   const mmax = Math.max(1, ...Object.values(ms));
@@ -864,12 +898,13 @@ function week7(d){
 }
 function vNutricion(){
   const d = NV.date, day = dayObj(d), t = dayTot(day), g = S.goal, today = ds();
-  let h = `<button class="gsbar" data-a="fSearch">${ic('search')}<span>Busca un alimento: macros y si es saludable</span></button>` + jump([['comidas', 'Comidas'], ['crea', 'Creatina y agua'], ['semana', 'Últimos 7 días']]);
+  let h = `<button class="gsbar" data-a="fSearch">${ic('search')}<span>Busca un alimento: macros y si es saludable</span></button>` + jump([['comidas', 'Comidas'], ['crea', 'Creatina y agua'], ['pasos', 'Pasos'], ['semana', 'Últimos 7 días']]);
   h += `<div class="datenav"><button class="icb" data-a="nDay" data-d="-1" aria-label="Día anterior">${ic('left')}</button><button class="dlab" data-a="nToday">${esc(fday(d))}</button><button class="icb" data-a="nDay" data-d="1" aria-label="Día siguiente"${d >= today ? ' disabled' : ''}>${ic('right')}</button></div>`;
   h += `<section class="card nsum">${dish(t.k, g.k)}<div class="mac">${macroRow('Proteína', t.p, g.p, '#4c8dff')}${macroRow('Hidratos', t.c, g.c, 'var(--acc)')}${macroRow('Grasas', t.f, g.f, 'var(--grn)')}</div>${t.k > 0 ? qualityRow(t) : ''}<button class="link goalbtn" data-a="goals">${g.src === 'prov' ? 'Objetivo provisional: calcula el tuyo' : 'Cambiar objetivos'}</button></section>`;
   const cr = day.cr, wa = day.wa || 0, wg = S.set.water || 2500, stk = creaStreak();
   h += `<div class="two" id="crea"><section class="card"><div class="cardh"><h2 class="sl">Creatina</h2><span class="muted small">${n1(S.set.crea)} g al día</span></div><button class="tog${cr ? ' on' : ''}" data-a="crTog" aria-pressed="${!!cr}">${cr ? `${ic('check')} Tomada a las ${hhmm(cr.t)}` : 'Marcar como tomada'}</button><div class="dots14" title="Últimos 14 días">${creaDots(d)}</div><p class="note">${stk > 1 ? `Racha: ${stk} días seguidos` : stk === 1 ? 'Racha: 1 día' : 'Tómala cada día, también los de descanso.'}</p></section>`;
   h += `<section class="card"><div class="cardh"><h2 class="sl">Agua</h2><span class="muted small">objetivo ${n1(wg / 1000)} L</span></div><div class="wbig">${n2(wa / 1000)} <small>L</small></div><div class="bar"><i style="width:${Math.min(100, wa / wg * 100).toFixed(1)}%;background:#4c8dff"></i></div><div class="wbtns"><button class="btn sec" data-a="waAdd" data-v="-250" aria-label="Quitar 250 ml">−</button><button class="btn sec" data-a="waAdd" data-v="250">+250</button><button class="btn sec" data-a="waAdd" data-v="500">+500</button></div></section></div>`;
+  h += stepsCard(d);
   h += sl('Comidas', '', 'comidas');
   for (const [mk, ml] of MEALS) {
     const list = (day.m && day.m[mk]) || [], k = list.reduce((a, e) => a + scale(e.f, e.g).k, 0);
@@ -1355,24 +1390,44 @@ A.bigTimer = () => timerSheet();
 /* ===== objetivos de nutrición ===== */
 function gRes(){
   const g = calcGoals();
-  if (!g) return '<p class="note">Rellena edad, altura y peso para calcular tus calorías.</p>';
-  return `<div class="gres"><span class="muted">Metabolismo basal ${n0(g.bmr)} kcal · gasto diario ${n0(g.tdee)} kcal</span><div class="big4"><div><b>${n0(g.k)}</b><span>kcal</span></div><div><b>${n0(g.p)}</b><span>proteína g</span></div><div><b>${n0(g.c)}</b><span>hidratos g</span></div><div><b>${n0(g.f)}</b><span>grasas g</span></div></div></div>`;
+  if (!g) return '<p class="note">Rellena edad, estatura y peso para calcular tus calorías.</p>';
+  const adj = g.adj ? ` · ${g.adj > 0 ? '+' : '−'}${Math.round(Math.abs(g.adj) * 100)} %` : '';
+  return `<div class="gres"><span class="muted">Basal ${n0(g.bmr)} kcal${g.tins ? ' (con tu % de grasa)' : ''} · gasto diario ${n0(g.tdee)} kcal${adj}</span><div class="big4"><div><b>${n0(g.k)}</b><span>kcal</span></div><div><b>${n0(g.p)}</b><span>proteína g</span></div><div><b>${n0(g.c)}</b><span>hidratos g</span></div><div><b>${n0(g.f)}</b><span>grasas g</span></div></div></div>`;
+}
+function profFields(cls = ''){
+  const p = S.prof, h = num(p.h), kg = num(p.kg) || num(lastBw()), imp = IMP(), [ft, inch] = h ? cmFtIn(h) : ['', ''];
+  const hIn = imp ? `<div class="f"><span>Estatura</span><div class="ftin"><label class="sfx"><input class="in" inputmode="numeric" data-f="gFt" value="${esc(ft)}" placeholder="5" aria-label="Pies" autocomplete="off"><span>ft</span></label><label class="sfx"><input class="in" inputmode="numeric" data-f="gIn" value="${esc(inch)}" placeholder="10" aria-label="Pulgadas" autocomplete="off"><span>in</span></label></div></div>`
+    : `<label class="f">Estatura (cm)<input class="in" inputmode="numeric" data-f="gH" value="${esc(h || '')}" placeholder="175" autocomplete="off"></label>`;
+  return `<div class="grid2 ${cls}"><label class="f">Sexo<select class="in" data-f="gSex"><option value="h"${p.sex === 'h' ? ' selected' : ''}>Hombre</option><option value="m"${p.sex === 'm' ? ' selected' : ''}>Mujer</option></select></label><label class="f">Edad<input class="in" inputmode="numeric" data-f="gP" data-k="age" value="${esc(p.age)}" placeholder="años" autocomplete="off"></label>${hIn}<label class="f">Peso (${wU()})<input class="in" inputmode="decimal" data-f="gKg" value="${kg ? esc(ins(Math.round(wTo(kg) * 10) / 10)) : ''}" placeholder="${imp ? '170' : '75'}" autocomplete="off"></label></div>`;
+}
+function objFields(){
+  const p = S.prof, list = INTS[p.obj] || [], cur = intOf(p);
+  return `<label class="f">Actividad diaria<select class="in" data-f="gAct">${ACTS.map(([v, l, d]) => `<option value="${v}"${+p.act === v ? ' selected' : ''}>${l} · ${d}</option>`).join('')}</select></label>
+   <label class="f">Objetivo<select class="in" data-f="gObj">${OBJS.map(([v, l]) => `<option value="${v}"${p.obj === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+   ${list.length ? `<label class="f">${p.obj === 'vol' ? 'Superávit' : 'Déficit'}<select class="in" data-f="gInt">${list.map(([v, l, x, bad]) => `<option value="${v}"${cur && cur[0] === v ? ' selected' : ''}>${l} (${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %)${bad ? ' · no recomendable' : ''}</option>`).join('')}</select></label>` : ''}`;
 }
 function goalsSheet(){
-  openSheet({kind: 'goals', st: {man: {k: S.goal.k, p: S.goal.p, c: S.goal.c, f: S.goal.f}}, render: o => {
-    const p = S.prof;
-    return {h: `<h2>Calorías y macros</h2>${xBtn}`,
-      b: `<p class="muted">Calculado con la fórmula de Mifflin-St Jeor y tu actividad. Proteína: 2 g por kg de peso (2,2 si quieres perder grasa). Grasas: 0,9 g por kg. El resto, hidratos.</p><div class="grid2"><label class="f">Sexo<select class="in" data-f="gSex"><option value="h"${p.sex === 'h' ? ' selected' : ''}>Hombre</option><option value="m"${p.sex === 'm' ? ' selected' : ''}>Mujer</option></select></label><label class="f">Edad<input class="in" inputmode="numeric" data-f="gP" data-k="age" value="${esc(p.age)}" placeholder="años" autocomplete="off"></label><label class="f">Altura (cm)<input class="in" inputmode="numeric" data-f="gP" data-k="h" value="${esc(p.h)}" placeholder="cm" autocomplete="off"></label><label class="f">Peso (kg)<input class="in" inputmode="decimal" data-f="gP" data-k="kg" value="${esc(p.kg || ins(lastBw()))}" placeholder="kg" autocomplete="off"></label></div><label class="f">Actividad<select class="in" data-f="gAct">${ACTS.map(([v, l]) => `<option value="${v}"${+p.act === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="f">Objetivo<select class="in" data-f="gObj">${OBJS.map(([v, l]) => `<option value="${v}"${p.obj === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div id="gRes">${gRes()}</div><section><h3>O pon tus cifras a mano</h3><div class="grid2" style="margin-top:8px">${[['k', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Hidratos (g)'], ['f', 'Grasas (g)']].map(([k, l]) => `<label class="f">${l}<input class="in" inputmode="numeric" data-f="gM" data-k="${k}" value="${esc(o.st.man[k])}" autocomplete="off"></label>`).join('')}</div></section>`,
-      f: `<button class="btn sec" data-a="gMan">Guardar a mano</button><button class="btn pri" data-a="gUse"${calcGoals() ? '' : ' disabled'}>Usar el cálculo</button>`};
-  }});
+  openSheet({kind: 'goals', st: {man: {k: S.goal.k, p: S.goal.p, c: S.goal.c, f: S.goal.f}}, render: o => ({
+    h: `<h2>Calorías y macros</h2>${xBtn}`,
+    b: `<p class="muted">Tu gasto diario sale de tu metabolismo basal por tu actividad. Luego se suma un superávit si quieres ganar músculo o se resta un déficit si quieres perder grasa. Proteína y grasas van por kilo de peso y el resto son hidratos.</p>${profFields()}<label class="f">% de grasa corporal (opcional)<input class="in" inputmode="decimal" data-f="gP" data-k="bf" value="${esc(S.prof.bf || '')}" placeholder="Si lo sabes, el cálculo es más fino" autocomplete="off"></label>${objFields()}<div id="gRes">${gRes()}</div><p class="note">${S.goal.src === 'auto' ? 'Usas el cálculo: se actualiza solo cada vez que apuntas tu peso.' : 'Si usas el cálculo, se actualizará solo cada vez que apuntes tu peso.'}</p><details class="gman"><summary>O pon tus cifras a mano</summary><div class="grid2" style="margin-top:8px">${[['k', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Hidratos (g)'], ['f', 'Grasas (g)']].map(([k, l]) => `<label class="f">${l}<input class="in" inputmode="numeric" data-f="gM" data-k="${k}" value="${esc(o.st.man[k])}" autocomplete="off"></label>`).join('')}</div><button class="btn sec wide" data-a="gMan" style="margin-top:10px">Guardar a mano</button></details>`,
+    f: `<button class="btn pri" data-a="gUse"${calcGoals() ? '' : ' disabled'}>Usar el cálculo</button>`})});
 }
-const gUpd = o => { $('#gRes', o.el).innerHTML = gRes(); const b = $('[data-a="gUse"]', o.el); if (b) b.disabled = !calcGoals(); };
-FI.gP = (t, ev, o) => { S.prof[t.dataset.k] = t.value.replace(/[^\d.,]/g, '').slice(0, 6); touchS(); gUpd(o); };
-FC.gSex = (t, ev, o) => { S.prof.sex = t.value; touchS(); gUpd(o); };
-FC.gAct = (t, ev, o) => { S.prof.act = +t.value; touchS(); gUpd(o); };
-FC.gObj = (t, ev, o) => { S.prof.obj = t.value; touchS(); gUpd(o); };
+const gUpd = o => { const r = $('#gRes', o.el); if (r) r.innerHTML = gRes(); const b = $('[data-a="gUse"]', o.el); if (b) b.disabled = !calcGoals(); };
+const gSet = (o, fn) => { fn(); touchS(); if (o) gUpd(o); };
+FI.gP = (t, ev, o) => gSet(o, () => { S.prof[t.dataset.k] = t.value.replace(/[^\d.,]/g, '').slice(0, 6); });
+FI.gH = (t, ev, o) => gSet(o, () => { S.prof.h = t.value.replace(/[^\d]/g, '').slice(0, 3); });
+FI.gFt = FI.gIn = (t, ev, o) => gSet(o, () => {
+  const r = t.closest('.ftin'), f = num($('[data-f="gFt"]', r).value), i = num($('[data-f="gIn"]', r).value);
+  S.prof.h = f > 0 || i > 0 ? String(Math.round(((f || 0) * 12 + (i || 0)) * 2.54)) : '';
+});
+FI.gKg = (t, ev, o) => gSet(o, () => { const v = num(t.value); S.prof.kg = v > 0 ? String(Math.round(wFrom(v) * 10) / 10) : ''; });
+FC.gSex = (t, ev, o) => gSet(o, () => { S.prof.sex = t.value; });
+FC.gAct = (t, ev, o) => gSet(o, () => { S.prof.act = +t.value; });
+FC.gInt = (t, ev, o) => gSet(o, () => { S.prof.int = t.value; });
+FC.gObj = (t, ev, o) => { S.prof.obj = t.value; S.prof.int = INT0[t.value] || ''; touchS(); if (o && o.kind === 'goals') renderSheet(o); else if (o) gUpd(o); };
 FI.gM = (t, ev, o) => { o.st.man[t.dataset.k] = t.value; };
-A.gUse = (t, ev, o) => { const g = calcGoals(); if (!g) return; S.goal = {k: g.k, p: g.p, c: g.c, f: g.f, src: 'auto'}; touchS(); closeSheet(o); render(); toast('Objetivos guardados'); };
+function useCalc(){ const g = calcGoals(); if (!g) return false; S.goal = {k: g.k, p: g.p, c: g.c, f: g.f, src: 'auto'}; bwToday(g.kg); touchS(); return true; }
+A.gUse = (t, ev, o) => { if (!useCalc()) return; closeSheet(o); render(); toast('Objetivos guardados'); };
 A.gMan = (t, ev, o) => {
   const m = o.st.man, k = Math.round(num(m.k)); if (!(k >= 800 && k <= 8000)) { toast('Escribe unas calorías entre 800 y 8.000'); return; }
   const v = x => Math.max(0, Math.round(num(x) || 0));
@@ -1417,6 +1472,8 @@ const SECTIONS = [
   {t: 'Buscar alimento', k: 'alimento comida macros saludable', ic: 'search', fn: () => searchSheet({date: NV.date})},
   {t: 'Creatina', k: 'creatina suplemento tomada', ic: 'check', fn: () => { go('nutricion'); jumpTo('crea'); }},
   {t: 'Agua', k: 'agua hidratacion beber', ic: 'drop', fn: () => { go('nutricion'); jumpTo('crea'); }},
+  {t: 'Pasos', k: 'pasos caminar andar meta contador podometro', ic: 'walk', fn: () => { go('nutricion'); jumpTo('pasos'); }},
+  {t: 'Metas de pasos', k: 'meta pasos diaria semanal mensual', ic: 'walk', fn: () => stGoalsSheet()},
   {t: 'Objetivos de calorías y macros', k: 'objetivo calorias proteina hidratos grasas macros', ic: 'calc', fn: () => goalsSheet()},
   {t: 'Describir una comida a Claude', k: 'claude estimar plato describir', ic: 'spark', ai: 1, fn: () => aiSheet('text')},
   {t: 'Foto de un plato o una etiqueta', k: 'foto camara etiqueta plato claude', ic: 'cam', ai: 1, img: 1, fn: () => aiSheet('photo')},
@@ -1704,6 +1761,67 @@ A.waAdd = t => { const day = ensureDay(NV.date); day.wa = Math.max(0, (day.wa ||
 A.nDay = t => { NV.date = addD(NV.date, +t.dataset.d); if (NV.date > ds()) NV.date = ds(); render(); };
 A.nToday = () => { NV.date = ds(); render(); };
 
+/* ===== pasos: anillo del día, semana y mes (se apuntan a mano) ===== */
+const stOf = d => Math.max(0, Math.round(+(D[d] && D[d].st) || 0));
+const stGoals = () => ({d: 8000, w: 56000, m: 240000, ...(S.set.pasos || {})});
+function stRange(from, n){ let t = 0, hit = 0; const g = stGoals().d; for (let i = 0; i < n; i++) { const v = stOf(addD(from, i)); t += v; if (v >= g) hit++; } return {t, hit}; }
+const weekStart = d => ds(monday(pd(d)));
+const monthStart = d => d.slice(0, 8) + '01';
+const monthLen = d => { const x = pd(d); return new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); };
+function stExtra(steps){
+  const p = S.prof, h = num(p.h) || 175, kg = num(p.kg) || num(lastBw()) || 75;
+  const km = steps * h * (p.sex === 'm' ? 0.413 : 0.415) / 100000;
+  return {km, kcal: km * kg * 0.53};
+}
+function stRing(v, g, size = 132){
+  const r = 52, c = 2 * Math.PI * r, f = g > 0 ? Math.min(1, v / g) : 0, done = g > 0 && v >= g;
+  return `<svg class="string" viewBox="0 0 132 132" width="${size}" height="${size}" role="img" aria-label="${n0(v)} de ${n0(g)} pasos"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--card2)" stroke-width="12"/><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--grn)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" transform="rotate(-90 66 66)"/><text x="66" y="64" text-anchor="middle" class="stv">${n0(v)}</text><text x="66" y="84" text-anchor="middle" class="sts">${done ? '¡meta!' : 'de ' + n0(g)}</text></svg>`;
+}
+function stBar(lab, v, g){ return `<div class="stl"><div class="str"><span>${lab}</span><b>${n0(v)}</b><small>/ ${n0(g)}</small></div><div class="bar"><i style="width:${g > 0 ? Math.min(100, v / g * 100).toFixed(1) : 0}%;background:var(--grn)"></i></div></div>`; }
+function stepsCard(d){
+  const g = stGoals(), v = stOf(d), wk = stRange(weekStart(d), 7).t, mo = stRange(monthStart(d), monthLen(d)).t, x = stExtra(v);
+  return `<section class="card" id="pasos"><div class="cardh"><h2 class="sl">Pasos</h2><button class="link" data-a="stOpen">${ic('plus')} Apuntar</button></div><div class="stp"><button class="stbtn" data-a="stOpen" aria-label="Apuntar pasos">${stRing(v, g.d, 124)}</button><div class="stside">${stBar('Semana', wk, g.w)}${stBar('Mes', mo, g.m)}<p class="note">${v ? `≈ ${n1(x.km)} km · ${n0(x.kcal)} kcal` : 'Apunta los pasos que marca tu móvil.'}</p></div></div></section>`;
+}
+function stSheet(date){
+  const d = date || NV.date;
+  openSheet({kind: 'steps', st: {d, v: stOf(d) || ''}, render: o => {
+    const st = o.st, g = stGoals(), ws = weekStart(st.d), mo = stRange(monthStart(st.d), monthLen(st.d)), days = Array.from({length: 7}, (_, i) => addD(ws, i));
+    const vals = days.map(x => x === st.d ? num(st.v) || 0 : stOf(x)), mx = Math.max(g.d, ...vals) || 1, today = ds();
+    const bars = days.map((x, i) => { const v = vals[i]; return `<div class="w7${x === st.d ? ' sel' : ''}"><b>${v ? (v >= 1000 ? n1(v / 1000) + 'k' : n0(v)) : ''}</b><span class="trk"><span class="gl" style="bottom:${(g.d / mx * 100).toFixed(1)}%"></span><i class="col${v ? '' : ' zero'}" style="height:${v ? Math.max(3, v / mx * 100).toFixed(1) : 3}%;background:${v >= g.d ? 'var(--grn)' : v ? '#4c8dff' : ''}"></i></span><small>${'LMXJVSD'[i]}</small></div>`; }).join('');
+    const passed = Math.min(monthLen(st.d), st.d.slice(0, 7) === today.slice(0, 7) ? +today.slice(8) : monthLen(st.d));
+    return {h: `<div class="shtt"><h2>Pasos</h2><p class="muted small">${esc(fday(st.d))}</p></div>${xBtn}`,
+      b: `<label class="f">Pasos del día<input class="in big" inputmode="numeric" data-f="stV" data-enter="stSave" value="${esc(st.v)}" placeholder="0" autocomplete="off"></label>
+       <div class="units">${[500, 1000, 2000, 5000].map(n => `<button class="chip" data-a="stAdd" data-n="${n}">+${n0(n)}</button>`).join('')}</div>
+       <p class="note">Escribe el total que marca la app de salud de tu móvil (Google Fit, Samsung Health, StepsApp…). Si lo apuntas varias veces, se queda el último.</p>
+       <section><h3>Esta semana</h3><div class="week7 stw">${bars}</div><p class="note">Línea discontinua: tu meta diaria de ${n0(g.d)}.</p></section>
+       <section><h3>Este mes</h3><div class="tiles"><div class="tile"><b>${n0(mo.t)}</b><span>pasos de ${n0(g.m)}</span></div><div class="tile"><b>${n0(passed ? mo.t / passed : 0)}</b><span>media al día</span></div><div class="tile"><b>${mo.hit}</b><span>días con la meta</span></div></div></section>
+       <button class="link" data-a="stGoalsOpen">${ic('gear')} Cambiar metas</button>`,
+      f: `<button class="btn pri" data-a="stSave">Guardar</button>`};
+  }});
+}
+FI.stV = (t, ev, o) => { o.st.v = t.value.replace(/\D/g, '').slice(0, 6); };
+A.stAdd = (t, ev, o) => { o.st.v = String((num(o.st.v) || 0) + +t.dataset.n); const i = $('[data-f="stV"]', o.el); if (i) i.value = o.st.v; };
+A.stSave = (t, ev, o) => {
+  const v = Math.round(num(o.st.v) || 0); if (v < 0 || v > 150000) { toast('Escribe un número de pasos válido'); return; }
+  const day = ensureDay(o.st.d); day.st = v; saveD(day); closeSheet(o); render();
+  const g = stGoals().d; toast(v >= g ? `¡Meta cumplida: ${n0(v)} pasos!` : `${n0(v)} pasos guardados · te faltan ${n0(g - v)}`);
+};
+A.stOpen = () => stSheet(NV.date);
+function stGoalsSheet(){
+  const g = stGoals();
+  openSheet({kind: 'stg', cls: 'narrow', st: {d: g.d, w: g.w, m: g.m}, render: o => ({h: `<h2>Metas de pasos</h2>${xBtn}`,
+    b: `<label class="f">Meta diaria<input class="in" inputmode="numeric" data-f="stG" data-k="d" value="${esc(o.st.d)}" autocomplete="off"></label><label class="f">Meta semanal<input class="in" inputmode="numeric" data-f="stG" data-k="w" value="${esc(o.st.w)}" autocomplete="off"></label><label class="f">Meta mensual<input class="in" inputmode="numeric" data-f="stG" data-k="m" value="${esc(o.st.m)}" autocomplete="off"></label><button class="link" data-a="stGAuto">Calcular semanal y mensual a partir de la diaria</button><p class="note">Una referencia habitual es 8.000-10.000 pasos al día.</p>`,
+    f: `<button class="btn pri" data-a="stGSave">Guardar metas</button>`})});
+}
+FI.stG = (t, ev, o) => { o.st[t.dataset.k] = t.value.replace(/\D/g, '').slice(0, 7); };
+A.stGAuto = (t, ev, o) => { const d = num(o.st.d) || 8000; o.st.w = String(d * 7); o.st.m = String(d * 30); renderSheet(o); };
+A.stGSave = (t, ev, o) => {
+  const d = Math.round(num(o.st.d)), w = Math.round(num(o.st.w)), m = Math.round(num(o.st.m));
+  if (!(d >= 500 && w >= 500 && m >= 500)) { toast('Pon metas de al menos 500 pasos'); return; }
+  S.set.pasos = {d, w, m}; touchS(); closeSheet(o); const s = SH.find(x => x.kind === 'steps'); if (s) renderSheet(s); render(); toast('Metas guardadas');
+};
+A.stGoalsOpen = () => stGoalsSheet();
+
 /* ===== acciones generales ===== */
 A.tab = t => go(t.dataset.v);
 A.goSet = () => go('ajustes');
@@ -1719,10 +1837,11 @@ A.histMore = () => { PG.n += 10; render(); };
 let bwVal = '';
 FI.bwIn = t => { bwVal = t.value; };
 A.bwSave = () => {
-  const v = num(bwVal); if (!(v > 25 && v < 300)) { toast('Escribe tu peso en kg'); return; }
-  const d = ds(), kg = Math.round(v * 10) / 10, i = S.bw.findIndex(x => x.d === d);
+  const v = num(bwVal), kgv = wFrom(v); if (!(kgv > 25 && kgv < 300)) { toast(`Escribe tu peso en ${wU()}`); return; }
+  const d = ds(), kg = Math.round(kgv * 10) / 10, i = S.bw.findIndex(x => x.d === d);
   if (i >= 0) S.bw[i].kg = kg; else { S.bw.push({d, kg}); S.bw.sort((a, b) => a.d < b.d ? -1 : 1); }
-  untomb('b', d); bwVal = ''; touchS(); render(); toast('Peso guardado');
+  S.prof.kg = String(kg); const re = autoGoals();
+  untomb('b', d); bwVal = ''; touchS(); render(); toast(re ? `Peso guardado · macros actualizados: ${n0(S.goal.k)} kcal` : 'Peso guardado');
 };
 A.bwDel = t => {
   const d = t.dataset.d, i = S.bw.findIndex(x => x.d === d); if (i < 0) return;
@@ -1735,7 +1854,7 @@ FC.sBar = t => { S.set.bar = +t.value; touchS(); };
 FI.sNum = t => { const v = num(t.value); if (v > 0 && v < 20000) { S.set[t.dataset.k] = v; touchS(); } };
 A.testBeep = () => { audioOn(); beepAt(0.05); if (S.set.vib) { try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch (e) { /* nada */ } } };
 A.exportData = async () => {
-  const data = JSON.stringify({app: 'libreta-hierro', v: 1, at: new Date().toISOString(), S, W, D}), name = `diary-nova-gym-${ds()}.json`;
+  const data = JSON.stringify({app: 'libreta-hierro', v: 1, at: new Date().toISOString(), S, W, D}), name = `novalift-${ds()}.json`;
   if (DL) { try { await DL.save({filename: name, data}); toast('Copia guardada'); return; } catch (e) { if (e && e.code === 'declined') return; } }
   try { await navigator.clipboard.writeText(data); toast('Copia copiada al portapapeles: pégala en una nota para guardarla.'); }
   catch (e) { toast('No se puede exportar desde aquí'); }
@@ -1870,7 +1989,7 @@ A.offGo = (t, ev, o) => offSheet({meal: o && o.st ? o.st.meal : null, date: o &&
 
 /* exportar: descarga un archivo */
 A.exportData = async () => {
-  const data = JSON.stringify({app: 'libreta-hierro', v: 1, at: new Date().toISOString(), S, W, D}), name = `diary-nova-gym-${ds()}.json`;
+  const data = JSON.stringify({app: 'libreta-hierro', v: 1, at: new Date().toISOString(), S, W, D}), name = `novalift-${ds()}.json`;
   try {
     const url = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
@@ -2103,8 +2222,318 @@ SECTIONS.push({t: 'Clave de la API de Claude', k: 'clave api ia claude estimar f
 if (!lsg(AV_LS)) lss(AV_LS, String(Date.now()));
 setTimeout(() => {
   const last = Math.max(+lsg(BK_LS) || 0, +lsg(AV_LS) || 0);
-  if (Object.keys(W).length >= 3 && Date.now() - last >= 21 * 864e5) { lss(AV_LS, String(Date.now())); toast('Hace tiempo que no guardas una copia: Ajustes → Exportar copia'); }
+  if (!SYNC.user && Object.keys(W).length >= 3 && Date.now() - last >= 21 * 864e5) { lss(AV_LS, String(Date.now())); toast('Hace tiempo que no guardas una copia: Ajustes → Exportar copia'); }
 }, 3000);
+
+/* ===== cuenta: Firebase (Google o correo) y sincronización ===== */
+const FB_CFG = {apiKey: 'AIzaSyB0iXo556U8hQJTkKvelFDOpv8pBAaRFAQ', authDomain: 'diary-nova-gym.firebaseapp.com', projectId: 'diary-nova-gym', storageBucket: 'diary-nova-gym.firebasestorage.app', messagingSenderId: '102624700371', appId: '1:102624700371:web:81f7ddc5fe2fc2e4fbb126'};
+const SKIP_LS = 'novagym-sin-cuenta';
+let FBA = null;
+const unpack = x => { try { return x && typeof x.j === 'string' ? JSON.parse(x.j) : (x || {}); } catch (e) { return {}; } };
+const fbErr = e => Object.assign(e || {}, {code: String((e && e.code) || '').replace(/-/g, '_')});
+function fbDB(fs){
+  const wDoc = ref => ({
+    get: async () => { const s = await ref.get().catch(e => { throw fbErr(e); }); return {exists: s.exists, id: s.id, data: () => (s.exists ? unpack(s.data()) : undefined)}; },
+    set: v => ref.set({j: JSON.stringify(v), u: Date.now()}).catch(e => { throw fbErr(e); }),
+    delete: () => ref.delete().catch(e => { throw fbErr(e); }),
+    collection: n => wCol(ref.collection(n))
+  });
+  const wCol = ref => ({
+    get: async () => { const q = await ref.get().catch(e => { throw fbErr(e); }); return {docs: q.docs.map(d => ({id: d.id, exists: true, data: () => unpack(d.data())}))}; },
+    doc: id => wDoc(ref.doc(id))
+  });
+  return {doc: p => wDoc(fs.doc(p))};
+}
+async function dbInit(){
+  const fb = window.firebase;
+  if (!fb || !fb.auth) { setSync('local'); return afterSync(); }
+  try { if (!fb.apps.length) fb.initializeApp(FB_CFG); FBA = fb.auth(); } catch (e) { setSync('local'); return afterSync(); }
+  FBA.getRedirectResult().catch(e => loginErr(e));
+  let first = true;
+  FBA.onAuthStateChanged(async u => {
+    if (u) {
+      SYNC.user = u; SYNC.db = fbDB(fb.firestore()); SYNC.base = 'users/' + u.uid + '/data';
+      hideLogin(); setSync('loading'); await syncNow();
+    } else {
+      SYNC.user = null; SYNC.ok = false; SYNC.db = null; setSync('local');
+      if (!lsg(SKIP_LS)) showLogin();
+    }
+    if (first || u) afterSync(); else render();
+    first = false;
+  });
+}
+function syncText(){
+  const u = SYNC.user, mail = u ? (u.email || 'tu cuenta') : '';
+  if (!u) return 'Sin cuenta: todo se guarda solo en este móvil. Entra en tu cuenta para tenerlo a salvo y en cualquier dispositivo.';
+  return {loading: `Conectando con tu cuenta (${mail})…`, ok: `Sincronizado con tu cuenta (${mail}). Si cambias de móvil, entra con el mismo correo y lo tendrás todo.`}[SYNC.st]
+    || `Sin conexión con tu cuenta (${mail}): todo se guarda en el móvil y se sube solo cuando vuelva la red.`;
+}
+
+/* pantalla de entrada */
+const LG = {mode: 'in', busy: false, err: '', msg: ''};
+function showLogin(){
+  let el = $('#login');
+  if (!el) { el = document.createElement('section'); el.id = 'login'; el.setAttribute('aria-label', 'Entrar'); document.body.append(el); }
+  el.hidden = false; document.documentElement.classList.add('lock'); renderLogin();
+}
+function hideLogin(){ const el = $('#login'); if (el) el.hidden = true; if (!$('.sw')) document.documentElement.classList.remove('lock'); }
+function renderLogin(){
+  const el = $('#login'); if (!el) return;
+  const up = LG.mode === 'up';
+  el.innerHTML = `<div class="lgin">
+   <img class="lglogo" src="icons/icon-192.png" alt="" width="72" height="72">
+   <h1>Nova<span class="lgy">lift</span></h1>
+   <p class="lgsub">Entra para guardar tus entrenos, pesos y comidas en tu cuenta. Los tendrás en cualquier móvil.</p>
+   <button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
+   <div class="lgor"><span>o con tu correo</span></div>
+   <label class="f">Correo<input class="in" type="email" id="lgMail" autocomplete="email" inputmode="email" placeholder="tu@correo.com"></label>
+   <label class="f">Contraseña<input class="in" type="password" id="lgPass" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Mínimo 6 caracteres' : 'Tu contraseña'}" data-enter="lgMailGo"></label>
+   ${LG.err ? `<p class="err">${esc(LG.err)}</p>` : ''}${LG.msg ? `<p class="lgok">${esc(LG.msg)}</p>` : ''}
+   <button class="btn pri big" data-a="lgMailGo"${LG.busy ? ' disabled' : ''}>${LG.busy ? '<span class="spin"></span>' : up ? 'Crear cuenta' : 'Entrar'}</button>
+   <button class="link" data-a="lgSwitch">${up ? '¿Ya tienes cuenta? Entra' : '¿No tienes cuenta? Créala'}</button>
+   ${up ? '' : '<button class="link" data-a="lgReset">¿Has olvidado la contraseña?</button>'}
+   <button class="link lgskip" data-a="lgSkip">Seguir sin cuenta (solo en este móvil)</button></div>`;
+}
+function loginErr(e){
+  const c = (e && e.code) || '';
+  const m = {'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Correo o contraseña incorrectos.', 'auth/user-not-found': 'No hay ninguna cuenta con ese correo. Pulsa «Créala».', 'auth/invalid-login-credentials': 'Correo o contraseña incorrectos.',
+    'auth/email-already-in-use': 'Ya hay una cuenta con ese correo: pulsa «Entra».', 'auth/weak-password': 'La contraseña necesita al menos 6 caracteres.', 'auth/invalid-email': 'Ese correo no es válido.', 'auth/missing-password': 'Escribe la contraseña.',
+    'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Vuelve a pulsar o entra con tu correo.',
+    'auth/operation-not-allowed': 'Ese método de acceso no está activado en Firebase (Authentication → Método de acceso).', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).',
+    'auth/network-request-failed': 'Sin conexión. Conéctate a internet para entrar.', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.'}[c];
+  LG.busy = false; LG.err = m ?? ('No se ha podido entrar' + (c ? ` (${c})` : '') + '.'); LG.msg = '';
+  if ($('#login') && !$('#login').hidden) renderLogin(); else if (LG.err) toast(LG.err);
+}
+A.lgGoogle = async () => {
+  if (!FBA) return; LG.busy = true; LG.err = ''; renderLogin();
+  const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({prompt: 'select_account'});
+  try { await FBA.signInWithPopup(prov); LG.busy = false; }
+  catch (e) {
+    if (e && (e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/popup-blocked')) { try { await FBA.signInWithRedirect(prov); return; } catch (e2) { loginErr(e2); return; } }
+    loginErr(e);
+  }
+};
+A.lgMailGo = async () => {
+  if (!FBA || LG.busy) return;
+  const mail = ($('#lgMail') || {}).value || '', pass = ($('#lgPass') || {}).value || '';
+  if (!mail.trim() || !pass) { LG.err = 'Escribe tu correo y tu contraseña.'; renderLogin(); return; }
+  LG.busy = true; LG.err = ''; LG.msg = ''; renderLogin(); $('#lgMail').value = mail; $('#lgPass').value = pass;
+  try { if (LG.mode === 'up') await FBA.createUserWithEmailAndPassword(mail.trim(), pass); else await FBA.signInWithEmailAndPassword(mail.trim(), pass); LG.busy = false; }
+  catch (e) { loginErr(e); const m = $('#lgMail'); if (m) m.value = mail; }
+};
+A.lgSwitch = () => { const mail = ($('#lgMail') || {}).value || ''; LG.mode = LG.mode === 'up' ? 'in' : 'up'; LG.err = ''; LG.msg = ''; renderLogin(); $('#lgMail').value = mail; };
+A.lgReset = async () => {
+  const mail = (($('#lgMail') || {}).value || '').trim();
+  if (!mail) { LG.err = 'Escribe tu correo arriba y vuelve a pulsar.'; LG.msg = ''; renderLogin(); return; }
+  try { await FBA.sendPasswordResetEmail(mail); LG.err = ''; LG.msg = 'Te he enviado un correo para cambiar la contraseña.'; } catch (e) { loginErr(e); return; }
+  renderLogin(); $('#lgMail').value = mail;
+};
+A.lgSkip = () => { lss(SKIP_LS, '1'); hideLogin(); toast('Puedes entrar cuando quieras desde Ajustes'); maybeOnboard(); };
+A.lgOpen = () => { lss(SKIP_LS, ''); LG.mode = 'in'; LG.err = ''; LG.msg = ''; if (FBA) showLogin(); else toast('Sin conexión: conéctate a internet para entrar'); };
+A.lgOut = async () => {
+  if (!await ask({t: '¿Cerrar sesión?', m: 'Tus datos se quedan guardados en tu cuenta. En este móvil se borrarán hasta que vuelvas a entrar.', ok: 'Cerrar sesión', danger: true})) return;
+  try { await FBA.signOut(); } catch (e) { /* nada */ }
+  S = DEF(); W = {}; D = {}; LIVE = {u: 0, w: null, rest: null}; Q.clear();
+  try { localStorage.removeItem(LK); } catch (e) { /* nada */ }
+  location.reload();
+};
+function accountCard(){
+  const u = SYNC.user;
+  return `<section class="card" id="cuenta"><h2 class="sl">Tu cuenta</h2>${u
+    ? `<div class="row">Conectado como<span class="muted" style="text-align:right;overflow-wrap:anywhere">${esc(u.email || '')}</span></div><div class="btns"><button class="btn ghost danger" data-a="lgOut">Cerrar sesión</button></div>`
+    : `<p class="muted">Sin cuenta, tus datos solo están en este móvil. Entra con Google o con tu correo para tenerlos a salvo y en cualquier dispositivo.</p><div class="btns"><button class="btn pri" data-a="lgOpen">Entrar o crear cuenta</button></div>`}</section>`;
+}
+const ajSolo = VIEWS.ajustes;
+const SETD = '<div class="set" style="display:flex;flex-direction:column;gap:14px">';
+VIEWS.ajustes = () => ajSolo().replace(SETD, SETD + accountCard());
+SECTIONS.push({t: 'Tu cuenta', k: 'cuenta sesion correo google entrar sincronizar', ic: 'gear', fn: () => { go('ajustes'); jumpTo('cuenta'); }});
+/* un estado recién creado no debe pisar los datos de la cuenta al entrar */
+function afterSync(){
+  if (SYNC.ok || SYNC.st === 'local') migrate();
+  if (S.rout === null && (SYNC.ok || SYNC.st === 'local')) { const u0 = S.u; S.rout = starterRoutines(); if (u0) touchS(); else lsSave(); }
+  if (LIVE.w && (!ED || (ED.mode === 'live' && ED.w !== LIVE.w))) ED = {mode: 'live', w: LIVE.w, prev: {}};
+  if (!LIVE.w && ED && ED.mode === 'live') { ED = null; closeWk(); }
+  if (ED && !$('#wk').hidden) renderWk();
+  restUI(); render();
+  if (SYNC.ok || SYNC.st === 'local') maybeOnboard();
+  if (SYNC.user && SYNC.ok && !PUSH.once) { PUSH.once = 1; pushSync(); }
+}
+
+
+/* ===== bienvenida: tu perfil al entrar ===== */
+const OB = {step: 1};
+const profOk = () => { const p = S.prof; return num(p.age) > 0 && num(p.h) > 0 && (num(p.kg) > 0 || num(lastBw()) > 0); };
+function maybeOnboard(){
+  if (profOk() || S.set.onb) return;
+  const lg = $('#login'); if (lg && !lg.hidden) return;
+  OB.step = 1; showOnb();
+}
+function showOnb(){
+  let el = $('#onb');
+  if (!el) { el = document.createElement('section'); el.id = 'onb'; el.setAttribute('aria-label', 'Tu perfil'); document.body.append(el); }
+  el.hidden = false; document.documentElement.classList.add('lock'); renderOnb();
+}
+function hideOnb(){ const el = $('#onb'); if (el) el.hidden = true; if (!$('.sw')) document.documentElement.classList.remove('lock'); }
+const OBJ_IC = {vol: 'dumb', def: 'fire', mant: 'scale'};
+const OBJ_TX = {vol: 'Más fuerza y músculo con un pequeño superávit', def: 'Bajar grasa conservando el músculo', mant: 'Comer lo que gastas'};
+function renderOnb(){
+  const el = $('#onb'); if (!el) return;
+  const p = S.prof, s1 = OB.step === 1, list = INTS[p.obj] || [], cur = intOf(p);
+  el.innerHTML = `<div class="obin">
+   <div class="obtop"><span class="obdots" aria-label="Paso ${OB.step} de 2"><i class="on"></i><i class="${s1 ? '' : 'on'}"></i></span><button class="link" data-a="obSkip">Más tarde</button></div>
+   ${s1 ? `<h1>Cuéntame sobre ti</h1><p class="lgsub">Con tu peso y tu estatura calculo tus calorías y tus macros. Puedes cambiarlo cuando quieras en Ajustes.</p>
+   <div class="seg" role="group" aria-label="Unidades"><button data-a="obUnits" data-u="met" aria-pressed="${!IMP()}">kg · cm</button><button data-a="obUnits" data-u="imp" aria-pressed="${IMP()}">lb · ft · in</button></div>
+   ${profFields('obf')}
+   ${OB.err ? `<p class="err">${esc(OB.err)}</p>` : ''}
+   <button class="btn pri big" data-a="obNext">Siguiente</button>`
+   : `<h1>¿Cuál es tu objetivo?</h1><p class="lgsub">Según el objetivo sumo o resto calorías a tu gasto diario y reparto los macros.</p>
+   <div class="obcards">${OBJS.map(([v, l]) => `<button class="obcard" data-a="obObj" data-v="${v}" aria-pressed="${p.obj === v}">${ic(OBJ_IC[v])}<span><b>${l}</b><small>${OBJ_TX[v]}</small></span></button>`).join('')}</div>
+   ${list.length ? `<h3 class="obh">${p.obj === 'vol' ? 'Superávit' : 'Déficit'}</h3><div class="units">${list.map(([v, l, x]) => `<button class="chip" data-a="obInt" data-v="${v}" aria-pressed="${cur && cur[0] === v}">${l} ${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %</button>`).join('')}</div>${cur && cur[3] ? '<p class="note obwarn">Un déficit tan grande no es recomendable: cuesta mantenerlo y se pierde músculo.</p>' : ''}` : ''}
+   <h3 class="obh">Actividad diaria</h3><div class="obacts">${ACTS.map(([v, l, d]) => `<button class="obact" data-a="obAct" data-v="${v}" aria-pressed="${+p.act === v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+   <div id="gRes">${gRes()}</div>
+   <button class="btn pri big" data-a="obDone">Empezar</button><button class="link" data-a="obBack">Atrás</button>`}
+  </div>`;
+}
+A.obUnits = t => { S.set.units = t.dataset.u; OB.err = ''; touchS(); renderOnb(); };
+document.addEventListener('input', e => { if (OB.err && e.target.closest && e.target.closest('#onb')) { OB.err = ''; const er = $('#onb .err'); if (er) er.remove(); } });
+A.obNext = () => {
+  const p = S.prof;
+  OB.err = !(num(p.age) >= 12 && num(p.age) <= 100) ? 'Escribe tu edad.' : !(num(p.h) >= 100 && num(p.h) <= 250) ? 'Escribe tu estatura.' : !(num(p.kg) >= 25 && num(p.kg) <= 350) ? 'Escribe tu peso.' : '';
+  if (OB.err) { renderOnb(); return; }
+  OB.step = 2; renderOnb(); const el = $('#onb'); if (el) el.scrollTop = 0;
+};
+A.obBack = () => { OB.step = 1; renderOnb(); };
+A.obObj = t => { S.prof.obj = t.dataset.v; S.prof.int = INT0[t.dataset.v] || ''; touchS(); renderOnb(); };
+A.obInt = t => { S.prof.int = t.dataset.v; touchS(); renderOnb(); };
+A.obAct = t => { S.prof.act = +t.dataset.v; touchS(); renderOnb(); };
+A.obDone = () => {
+  if (!useCalc()) { OB.step = 1; OB.err = 'Faltan datos de tu perfil.'; renderOnb(); return; }
+  hideOnb(); render(); toast(`Listo: ${n0(S.goal.k)} kcal y ${n0(S.goal.p)} g de proteína al día`);
+};
+A.obSkip = () => { S.set.onb = 1; touchS(); hideOnb(); toast('Puedes completar tu perfil en Ajustes'); };
+
+/* ===== avisos: creatina, agua y proteína ===== */
+const AVK = [['crea', 'Creatina', 'si no la has marcado'], ['agua', 'Agua', 'si no llegas a tu objetivo'], ['prot', 'Proteína', 'si te falta para tu objetivo']];
+const AV_T = Array.from({length: 33}, (_, i) => { const m = 7 * 60 + i * 30; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });
+const PUSH = {ok: false, err: '', busy: false};
+const avSet = () => { const d = DEF().set.av, a = S.set.av || {}; return {on: !!a.on, crea: {...d.crea, ...(a.crea || {})}, agua: {...d.agua, ...(a.agua || {})}, prot: {...d.prot, ...(a.prot || {})}}; };
+const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function avMsgs(date){
+  const av = avSet(), day = dayObj(date), out = [];
+  if (av.crea.on && !day.cr) out.push({k: 'crea', title: 'Creatina', body: `Aún no has marcado la creatina de hoy (${n1(S.set.crea)} g).`});
+  const wg = S.set.water || 2500, wa = day.wa || 0;
+  if (av.agua.on && wa < wg) out.push({k: 'agua', title: 'Agua', body: `Te faltan ${n1((wg - wa) / 1000)} L de agua para tu objetivo de hoy.`});
+  const pg = S.goal.p || 0, pt = dayTot(day).p;
+  if (av.prot.on && pg && pt < pg * 0.9) out.push({k: 'prot', title: 'Proteína', body: `Te faltan ${n0(pg - pt)} g de proteína para tu objetivo de hoy.`});
+  return out;
+}
+async function notifyNow(m){
+  try { const r = await navigator.serviceWorker.ready; await r.showNotification(m.title, {body: m.body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'nova-' + m.k, data: {url: './#nutricion'}}); return true; }
+  catch (e) { try { new Notification(m.title, {body: m.body, icon: 'icons/icon-192.png'}); return true; } catch (e2) { return false; } }
+}
+function avCheck(){
+  const av = avSet(); if (!av.on || PUSH.ok || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const d = ds(), t = nowHM(); let s = {}; try { s = JSON.parse(lsg('novagym-avisos') || '{}'); } catch (e) { /* nada */ }
+  if (s.d !== d) s = {d, k: []};
+  for (const m of avMsgs(d)) if (t >= av[m.k].t && t <= '23:45' && !s.k.includes(m.k)) { s.k.push(m.k); notifyNow(m); }
+  lss('novagym-avisos', JSON.stringify(s));
+}
+setInterval(avCheck, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) avCheck(); });
+async function pushSync(){
+  const av = avSet(), fb = window.firebase, vapid = (window.NOVA_CFG || {}).vapid || '';
+  PUSH.ok = false;
+  if (!SYNC.user || !fb || !fb.messaging) { PUSH.err = SYNC.user ? 'nosdk' : 'nouser'; return; }
+  try {
+    const ref = fb.firestore().doc('push/' + SYNC.user.uid), tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
+    const base = {tz, av, url: location.origin + location.pathname, at: Date.now()};
+    if (!av.on || !('Notification' in window) || Notification.permission !== 'granted') { await ref.set({j: JSON.stringify({...base, token: ''})}, {merge: true}); PUSH.err = 'off'; return; }
+    if (!vapid) { PUSH.err = 'novapid'; return; }
+    if (!(await Promise.resolve(fb.messaging.isSupported()))) { PUSH.err = 'unsup'; return; }
+    const reg = await navigator.serviceWorker.ready;
+    const token = await fb.messaging().getToken({vapidKey: vapid, serviceWorkerRegistration: reg});
+    if (!token) { PUSH.err = 'notoken'; return; }
+    await ref.set({j: JSON.stringify({...base, token})}, {merge: true});
+    PUSH.ok = true; PUSH.err = '';
+  } catch (e) { PUSH.err = String((e && (e.code || e.message)) || e).slice(0, 120); }
+  finally { const el = $('#avSt'); if (el) el.textContent = avStatus(); }
+}
+function avStatus(){
+  const av = avSet();
+  if (!av.on) return 'Desactivados.';
+  if (!('Notification' in window)) return 'Este navegador no admite avisos.';
+  if (Notification.permission === 'denied') return 'Has bloqueado los avisos: actívalos en los ajustes de Android para esta app.';
+  if (PUSH.ok) return 'Activados: te llegan aunque la app esté cerrada (pueden tardar unos minutos).';
+  if (PUSH.err === 'nouser') return 'Activados con la app abierta. Entra en tu cuenta para recibirlos también con la app cerrada.';
+  if (PUSH.err === 'novapid') return 'Activados con la app abierta. Para recibirlos con la app cerrada falta configurar config.js (mira LEEME.txt).';
+  return 'Activados con la app abierta.' + (PUSH.err && PUSH.err !== 'off' ? ` (${PUSH.err})` : '');
+}
+function avCard(){
+  const av = avSet();
+  return `<section class="card" id="avisos"><h2 class="sl">Avisos</h2>
+   <label class="row">Recordatorios<input type="checkbox" data-f="avOn"${av.on ? ' checked' : ''}></label>
+   ${av.on ? AVK.map(([k, l, d]) => `<div class="row avrow"><label class="avl"><input type="checkbox" data-f="avK" data-k="${k}"${av[k].on ? ' checked' : ''}><span>${l}<small>${d}</small></span></label><select class="in" data-f="avT" data-k="${k}" aria-label="Hora del aviso de ${l.toLowerCase()}"${av[k].on ? '' : ' disabled'}>${AV_T.map(t => `<option${av[k].t === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`).join('') : ''}
+   <p class="note" id="avSt">${esc(avStatus())}</p>
+   ${av.on ? '<div class="btns"><button class="btn sec" data-a="avTest">Probar un aviso</button></div>' : ''}</section>`;
+}
+FC.avOn = async t => {
+  const on = t.checked;
+  if (on) {
+    if (!('Notification' in window)) { t.checked = false; toast('Este navegador no admite avisos'); return; }
+    let perm = Notification.permission;
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+    if (perm !== 'granted') { t.checked = false; toast('Sin permiso no puedo mandarte avisos'); return; }
+  }
+  S.set.av = {...avSet(), on}; touchS(); render(); pushSync();
+};
+FC.avK = t => { const av = avSet(); av[t.dataset.k].on = t.checked; S.set.av = av; touchS(); render(); pushSync(); };
+FC.avT = t => { const av = avSet(); av[t.dataset.k].t = t.value; S.set.av = av; touchS(); pushSync(); toast(`Aviso a las ${t.value}`); };
+A.avTest = async () => { const ok = await notifyNow({k: 'test', title: 'Novalift', body: 'Así te llegarán los avisos.'}); if (!ok) toast('No he podido mostrar el aviso'); };
+
+/* ===== Ajustes ordenados ===== */
+function profCard(){
+  const p = S.prof, g = S.goal, kg = num(p.kg) || num(lastBw()), obj = (OBJS.find(x => x[0] === p.obj) || [])[1] || '—', it = intOf(p);
+  return `<section class="card" id="perfil"><h2 class="sl">Tu perfil</h2>
+   <label class="row">Unidades<select class="in" data-f="units"><option value="met"${IMP() ? '' : ' selected'}>kg · cm</option><option value="imp"${IMP() ? ' selected' : ''}>lb · ft · in</option></select></label>
+   <div class="row">Peso<span class="muted">${wTxt(kg)}</span></div>
+   <div class="row">Estatura<span class="muted">${hTxt(num(p.h))}</span></div>
+   <div class="row">Objetivo<span class="muted">${esc(obj)}${it ? ` · ${esc(it[1].toLowerCase())}` : ''}</span></div>
+   <div class="row">Calorías y macros<span class="muted">${n0(g.k)} kcal · P ${n0(g.p)} · H ${n0(g.c)} · G ${n0(g.f)}</span></div>
+   <div class="btns"><button class="btn pri" data-a="goals">Editar perfil y macros</button></div>
+   ${g.src === 'auto' ? '<p class="note">Tus macros se recalculan solos cada vez que apuntas tu peso.</p>' : ''}</section>`;
+}
+FC.units = t => { S.set.units = t.value; touchS(); render(); toast(t.value === 'imp' ? 'Peso en lb y estatura en ft · in' : 'Peso en kg y estatura en cm'); };
+function vAjustesNova(){
+  const s = S.set, pz = stGoals(), bk = typeof bkText === 'function' ? bkText() : '';
+  return `${jump([['cuenta', 'Cuenta'], ['perfil', 'Perfil'], ['avisos', 'Avisos'], ['aj-ent', 'Entreno'], ['aj-nut', 'Nutrición'], ['datos', 'Datos']])}<div class="set" style="display:flex;flex-direction:column;gap:14px">
+  ${accountCard()}${profCard()}${avCard()}
+  <section class="card" id="aj-ent"><h2 class="sl">Entreno</h2>
+   <label class="row">Descanso por defecto<select class="in" data-f="sRest">${restOpts(s.rest)}</select></label>
+   <label class="row">Sonido al acabar el descanso<input type="checkbox" data-f="sB" data-k="sound"${s.sound ? ' checked' : ''}></label>
+   <label class="row">Vibración<input type="checkbox" data-f="sB" data-k="vib"${s.vib ? ' checked' : ''}></label>
+   <label class="row">Pantalla encendida durante el entreno<input type="checkbox" data-f="sB" data-k="wake"${s.wake ? ' checked' : ''}></label>
+   <label class="row">Barra olímpica<select class="in" data-f="sBar">${[20, 15, 10].map(v => `<option value="${v}"${+s.bar === v ? ' selected' : ''}>${v} kg</option>`).join('')}</select></label>
+   <div class="btns"><button class="btn sec" data-a="testBeep">${ic('timer')} Probar el aviso del descanso</button></div>
+   <p class="note">El aviso del descanso suena y vibra con la app abierta. Si bloqueas el móvil, al volver verás el tiempo real.</p></section>
+  <section class="card" id="aj-nut"><h2 class="sl">Nutrición</h2>
+   <label class="row">Objetivo de agua (ml)<input class="in" inputmode="numeric" data-f="sNum" data-k="water" value="${esc(s.water)}"></label>
+   <label class="row">Dosis de creatina (g)<input class="in" inputmode="decimal" data-f="sNum" data-k="crea" value="${esc(ins(s.crea))}"></label>
+   <div class="row">Metas de pasos<span class="muted">${n0(pz.d)} / día</span></div>
+   <div class="btns"><button class="btn sec" data-a="stGoalsOpen">${ic('walk')} Cambiar metas de pasos</button></div></section>
+  ${typeof iaCard === 'function' ? iaCard() : ''}
+  <section class="card" id="datos"><h2 class="sl">Tus datos</h2><p id="syncSt" class="muted">${esc(syncText())}</p>${SYNC.user ? '' : `<p class="note">${esc(bk)}</p>`}
+   <div class="btns"><button class="btn sec" data-a="exportData">Exportar copia</button><label class="btn sec filebtn">Importar copia<input type="file" accept="application/json,.json" data-f="imp"></label>${navigator.clipboard && navigator.clipboard.readText ? '<button class="btn sec" data-a="impPaste">Pegar copia</button>' : ''}<button class="btn ghost danger" data-a="wipe">Borrar todo</button></div></section>
+  <section class="card" id="crit"><h2 class="sl">Cómo valoro si un alimento es saludable</h2><p>No uso el Nutri-Score. Cada alimento suma o resta puntos según sus valores por 100 g:</p><ul>
+   <li><b>Grado de procesado</b> (clasificación NOVA). Es lo que más pesa: lo natural suma y lo ultraprocesado resta.</li>
+   <li><b>Resta</b> el azúcar añadido, la grasa saturada en exceso, la sal alta y que sea frito o rebozado.</li>
+   <li><b>Suma</b> la proteína, la fibra, las grasas insaturadas (aceite de oliva, frutos secos, pescado azul) y ser fruta, verdura o legumbre.</li>
+   <li><b>Las calorías no restan.</b> Si un alimento es muy calórico solo te aviso para que cuides la ración.</li>
+   <li>Lo que lleva alcohol sale siempre como poco recomendable.</li></ul>
+   <p class="note" style="margin-top:8px">Los valores de la base son aproximados (tablas BEDCA y USDA y etiquetas típicas en España). Para un producto concreto, lo más exacto es buscarlo por su código de barras o hacer una foto a su etiqueta.</p></section></div>`;
+}
+VIEWS.ajustes = vAjustesNova;
+SECTIONS.push({t: 'Avisos y recordatorios', k: 'avisos notificaciones recordatorio creatina agua proteina', ic: 'bell', fn: () => { go('ajustes'); jumpTo('avisos'); }},
+  {t: 'Tu perfil: peso, estatura y unidades', k: 'perfil peso estatura altura unidades libras pulgadas kg cm', ic: 'user', fn: () => { go('ajustes'); jumpTo('perfil'); }});
 
 const hot = window.claude && window.claude.hot;
 if (hot && typeof hot.ready === 'function') hot.ready(start); else start(hot && hot.data ? hot.data : {});
