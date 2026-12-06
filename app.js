@@ -384,6 +384,14 @@ function rate(f){
   p = sa > 5 ? -3 : sa > 2 ? -2 : sa > 1.2 ? -1 : 0;
   if (p) { sc += p; bad.push(`Sal: ${n1(sa)} g por ${per}`); }
   if (f.F) { sc -= 2; bad.push('Frito o rebozado'); }
+  if (Array.isArray(f.ad) && f.ad.length) {
+    const hi = [], mo = [];
+    for (const c of f.ad) { const a = addInfo(c); if (a.lv === 2) hi.push(a.c); else if (a.lv === 1) mo.push(a.c); }
+    p = Math.min(3, hi.length * 1.5 + mo.length * 0.5);
+    if (p) sc -= p;
+    if (hi.length) bad.push(`Aditivos mejor evitarlos: ${hi.join(', ')}`);
+    if (mo.length) (hi.length ? bad : info).push(`Aditivos con moderación: ${mo.join(', ')}`);
+  }
   const k = Math.max(+f.k || 0, 1), pr = +f.p || 0, dens = pr * 100 / k;
   if (pr >= 5 && dens >= 10) { sc += 2; good.push(`Muy proteico: ${n1(pr)} g por ${per}`); }
   else if (pr >= 3 && dens >= 6) { sc += 1; good.push(`Buena proteína: ${n1(pr)} g por ${per}`); }
@@ -396,7 +404,7 @@ function rate(f){
 }
 const foodById = id => FOODM[id] || S.foods.find(f => f.id === id) || null;
 const scale = (f, g) => { const k = (+g || 0) / 100; return {k: f.k * k, p: f.p * k, c: f.c * k, f: f.f * k, s: f.s * k, fi: f.fi * k, sa: f.sa * k, sf: f.sf * k}; };
-const snap = f => ({k: +f.k || 0, p: +f.p || 0, c: +f.c || 0, s: +f.s || 0, fi: +f.fi || 0, f: +f.f || 0, sf: +f.sf || 0, sa: +f.sa || 0, nova: +f.nova || 3, a: f.a ? 1 : 0, l: f.l ? 1 : 0, x: f.x ? 1 : 0, F: f.F ? 1 : 0, cat: f.cat || 'plato'});
+const snap = f => ({k: +f.k || 0, p: +f.p || 0, c: +f.c || 0, s: +f.s || 0, fi: +f.fi || 0, f: +f.f || 0, sf: +f.sf || 0, sa: +f.sa || 0, nova: +f.nova || 3, a: f.a ? 1 : 0, l: f.l ? 1 : 0, x: f.x ? 1 : 0, F: f.F ? 1 : 0, cat: f.cat || 'plato', ...(Array.isArray(f.ad) ? {ad: f.ad.slice(0, 40)} : {})});
 const unitOf = f => f.l ? 'ml' : 'g';
 function saveFood(f){
   const i = S.foods.findIndex(x => x.id === f.id || (norm(x.n) === norm(f.n) && x.src === f.src));
@@ -813,7 +821,7 @@ function vEntreno(){
   h += Rt.length ? `<div class="rlist">${Rt.map(r => routineCard(r, nx)).join('')}</div>` : '<p class="empty">No tienes rutinas. Crea una y empezarás con un toque, con tus series y descansos preparados.</p>';
   if (!LIVE.w) h += `<button class="btn sec wide" data-a="wStart">${ic('plus')} Empezar un entreno vacío</button>`;
   h += sl('Cronómetro de descanso', '', 'crono') + `<section class="card timer" id="plateCard">${plateCardInner()}</section>`;
-  h += sl('Herramientas', '', 'herr') + `<div class="tools"><button class="tool" data-a="plateCalc">${ic('disc')} Calculadora de discos</button><button class="tool" data-a="rmCalc">${ic('calc')} Calculadora de 1RM</button></div>`;
+  h += sl('Herramientas', '', 'herr') + `<div class="tools"><button class="tool" data-a="plateCalc">${ic('disc')} Calculadora de discos</button><button class="tool" data-a="rmCalc">${ic('calc')} Calculadora de 1RM</button><button class="tool" data-a="rpeCalc">${ic('gauge')} RPE y RIR</button><button class="tool" data-a="wuCalc">${ic('fire')} Series de calentamiento</button></div>`;
   h += sl('Último entreno', last ? '<a class="link" href="#progreso">Ver historial</a>' : '', 'ultimo') + (last ? wCard(last) : '<p class="empty">Aquí verás tu último entreno cuando termines el primero.</p>');
   return h;
 }
@@ -898,7 +906,7 @@ function week7(d){
 }
 function vNutricion(){
   const d = NV.date, day = dayObj(d), t = dayTot(day), g = S.goal, today = ds();
-  let h = `<button class="gsbar" data-a="fSearch">${ic('search')}<span>Busca un alimento: macros y si es saludable</span></button>` + jump([['comidas', 'Comidas'], ['crea', 'Creatina y agua'], ['pasos', 'Pasos'], ['semana', 'Últimos 7 días']]);
+  let h = `<div class="gsrow"><button class="gsbar" data-a="fSearch">${ic('search')}<span>Busca un alimento: macros y si es saludable</span></button><button class="gsscan" data-a="offGo" aria-label="Escanear código de barras">${ic('barcode')}<span>Escanear</span></button></div>` + jump([['comidas', 'Comidas'], ['crea', 'Creatina y agua'], ['pasos', 'Pasos'], ['semana', 'Últimos 7 días']]);
   h += `<div class="datenav"><button class="icb" data-a="nDay" data-d="-1" aria-label="Día anterior">${ic('left')}</button><button class="dlab" data-a="nToday">${esc(fday(d))}</button><button class="icb" data-a="nDay" data-d="1" aria-label="Día siguiente"${d >= today ? ' disabled' : ''}>${ic('right')}</button></div>`;
   h += `<section class="card nsum">${dish(t.k, g.k)}<div class="mac">${macroRow('Proteína', t.p, g.p, '#4c8dff')}${macroRow('Hidratos', t.c, g.c, 'var(--acc)')}${macroRow('Grasas', t.f, g.f, 'var(--grn)')}</div>${t.k > 0 ? qualityRow(t) : ''}<button class="link goalbtn" data-a="goals">${g.src === 'prov' ? 'Objetivo provisional: calcula el tuyo' : 'Cambiar objetivos'}</button></section>`;
   const cr = day.cr, wa = day.wa || 0, wg = S.set.water || 2500, stk = creaStreak();
@@ -982,10 +990,13 @@ function setLabel(e, si){
   return String(n);
 }
 function phVal(e, si, f){
-  const p = prevOf(e.id)[si];
+  /* las series de calentamiento se comparan con las de calentamiento y las efectivas con las efectivas */
+  const prev = prevOf(e.id), cur = e.sets[si] || {}, warm = cur.t === 'w', same = s => (s.t === 'w') === warm;
+  const k = e.sets.slice(0, si).filter(same).length, p = prev.filter(same)[k];
   if (p && p[f] != null && p[f] !== '') return ins(p[f]);
-  for (let i = si - 1; i >= 0; i--) { const v = e.sets[i][f]; if (v != null && v !== '') return String(v); }
-  const pl = prevOf(e.id).filter(x => x.t !== 'w').pop();
+  for (let i = si - 1; i >= 0; i--) { const s = e.sets[i]; if (!same(s)) continue; const v = s[f]; if (v != null && v !== '') return String(v); }
+  if (warm) return '';
+  const pl = prev.filter(x => x.t !== 'w').pop();
   if (pl && pl[f] != null && pl[f] !== '') return ins(pl[f]);
   if (f === 'kg') { const c = (S.exm[e.id] || {}).cur; if (c != null) return ins(c); }
   return '';
@@ -1137,6 +1148,8 @@ A.exMenu = t => {
   const x = exGet(e.id) || {};
   const items = [{l: 'Historial y ajustes de la máquina', ic: 'hist', fn: () => exSheet(e.id)}];
   if (x.eq === 'bar' || x.eq === 'mp') items.push({l: 'Calculadora de discos', ic: 'disc', fn: () => plateSheet(num(e.sets.find(s => s.kg)?.kg) || num(phVal(e, 0, 'kg')) || '')});
+  if (x.t === 'w') items.push({l: 'Series de calentamiento', ic: 'fire', fn: () => wuSheet(num(e.sets.find(s => s.t !== 'w' && s.kg)?.kg) || num(phVal(e, 0, 'kg')) || '', x.eq === 'bar' || x.eq === 'mp' ? 'bar' : x.eq === 'man' ? 'db' : 'maq',
+    (list, kg) => { e.sets = [...list.map(w => ({t: 'w', kg: w.kg, r: w.r, done: ED.mode === 'edit'})), ...e.sets.filter(st => !(st.t === 'w' && !st.done && !st.kg))]; const m = exm(e.id); if (m.cur == null && kg > 0) { m.cur = kg; touchS(); } saveED(); rerenderEx(i); updStats(); })});
   if (i > 0) items.push({l: 'Subir', ic: 'up', fn: () => mvEx(i, -1)});
   if (i < ED.w.ex.length - 1) items.push({l: 'Bajar', ic: 'down', fn: () => mvEx(i, 1)});
   items.push({l: 'Cambiar por otro ejercicio', ic: 'swap', fn: () => pickSheet({multi: false, title: 'Cambiar ejercicio', onPick: ids => {
@@ -1461,6 +1474,8 @@ const SECTIONS = [
   {t: 'Cronómetro de descanso', k: 'temporizador descanso reloj timer', ic: 'timer', fn: () => timerSheet()},
   {t: 'Calculadora de discos', k: 'discos barra cargar platos', ic: 'disc', fn: () => plateSheet('')},
   {t: 'Calculadora de 1RM', k: 'repeticion maxima rm fuerza porcentaje', ic: 'calc', fn: () => rmSheet()},
+  {t: 'RPE y RIR: qué son y cuánto peso poner', k: 'rpe rir esfuerzo percibido repeticiones en reserva fallo intensidad', ic: 'gauge', fn: () => rpeSheet()},
+  {t: 'Series de calentamiento', k: 'calentar calentamiento aproximacion series previas', ic: 'fire', fn: () => wuSheet('')},
   {t: 'Máquinas y ejercicios', k: 'maquinas ejercicios lista grupo muscular', ic: 'dumb', fn: () => go('maquinas')},
   {t: 'Crear máquina o ejercicio', k: 'nueva maquina ejercicio', ic: 'plus', fn: () => newExSheet()},
   {t: 'Progreso', k: 'estadisticas graficas resumen', ic: 'chart', fn: () => go('progreso')},
@@ -1537,7 +1552,7 @@ function searchSheet({meal, date} = {}){
 }
 function frow(f){
   const r = rate(f);
-  return `<button class="frow" data-a="srPick" data-id="${esc(f.id)}"><span class="fn">${esc(f.n)}<small>${n0(f.k)} kcal · P ${n1(f.p)} · H ${n1(f.c)} · G ${n1(f.f)} por 100 ${unitOf(f)}${f.src !== 'db' ? ' · ' + esc(SRC[f.src] || '') : ''}</small></span><span class="vtag"><span class="vd v-${r.v}"></span><span class="vtx">${VT[r.v]}</span></span></button>`;
+  return `<button class="frow" data-a="srPick" data-id="${esc(f.id)}"><span class="fn">${esc(f.n)}<small>${n0(f.k)} kcal · P ${n1(f.p)} · H ${n1(f.c)} · G ${n1(f.f)} por 100 ${unitOf(f)}${f.src !== 'db' ? ' · ' + esc(SRC[f.src] || '') : ''}</small></span><span class="vtag"><span class="vsc v-${r.v}" title="${VT[r.v]}">${score100(r)}</span><span class="vtx">${VT[r.v]}</span></span></button>`;
 }
 function srList(o){
   const q = o.st.q.trim();
@@ -1567,7 +1582,7 @@ A.fEdit = t => {
 };
 function verdictHTML(f){
   const r = rate(f);
-  return `<section class="verdict ${r.v}"><h3><span class="vd v-${r.v}"></span>${VT[r.v]}</h3><ul class="why">${r.good.map(x => `<li>${esc(x)}</li>`).join('')}${r.bad.map(x => `<li class="b">${esc(x)}</li>`).join('')}${r.info.map(x => `<li class="i">${esc(x)}</li>`).join('')}</ul></section>`;
+  return `<section class="verdict ${r.v}"><div class="vhead"><h3><span class="vd v-${r.v}"></span>${VT[r.v]}</h3><span class="vscore v-${r.v}" aria-label="Nota ${score100(r)} de 100"><b>${score100(r)}</b><small>/100</small></span></div><ul class="why">${r.good.map(x => `<li>${esc(x)}</li>`).join('')}${r.bad.map(x => `<li class="b">${esc(x)}</li>`).join('')}${r.info.map(x => `<li class="i">${esc(x)}</li>`).join('')}</ul></section>`;
 }
 function fsCalc(f, g){
   const v = scale(f, num(g) || 0);
@@ -1582,7 +1597,7 @@ function foodSheet({f, meal, date, entry, g, back}){
 function fsRender(o){
   const st = o.st, f = st.f, u = unitOf(f), mine = f.src !== 'db' && S.foods.some(x => x.id === f.id), un = f.un || [];
   return {h: `<div class="shtt"><h2>${esc(f.n)}</h2><p class="muted small">${esc(SRC[f.src] || SRC.db)} · ${esc(CATS[f.cat] || 'Otros')}</p></div>${xBtn}`,
-    b: `${verdictHTML(f)}<label class="f">Cantidad (${u})<input class="in big" id="fsG" inputmode="decimal" data-f="fsG" value="${esc(ins(st.g))}" autocomplete="off"></label><div class="units">${un.map(([l, gg]) => `<button class="chip" data-a="fsU" data-g="${gg}">${esc(l)} · ${n0(gg)} ${u}</button>`).join('')}${[50, 100, 150, 200].filter(x => !un.some(z => z[1] === x)).map(x => `<button class="chip" data-a="fsU" data-g="${x}">${x} ${u}</button>`).join('')}</div><div id="fsCalc">${fsCalc(f, st.g)}</div><section><h3>Por 100 ${u}</h3>${per100(f)}</section>${mine ? `<div class="sech"><button class="btn sec" data-a="mfEdit">${ic('pen')} Editar valores</button><button class="btn ghost danger" data-a="mfDel">Borrar de mis alimentos</button></div>` : ''}`,
+    b: `${verdictHTML(f)}<label class="f">Cantidad (${u})<input class="in big" id="fsG" inputmode="decimal" data-f="fsG" value="${esc(ins(st.g))}" autocomplete="off"></label><div class="units">${un.map(([l, gg]) => `<button class="chip" data-a="fsU" data-g="${gg}">${esc(l)} · ${n0(gg)} ${u}</button>`).join('')}${[50, 100, 150, 200].filter(x => !un.some(z => z[1] === x)).map(x => `<button class="chip" data-a="fsU" data-g="${x}">${x} ${u}</button>`).join('')}</div><div id="fsCalc">${fsCalc(f, st.g)}</div>${foodExtras(st)}<section><h3>Por 100 ${u}</h3>${per100(f)}</section>${mine ? `<div class="sech"><button class="btn sec" data-a="mfEdit">${ic('pen')} Editar valores</button><button class="btn ghost danger" data-a="mfDel">Borrar de mis alimentos</button></div>` : ''}`,
     f: `<select class="in" data-f="fsMeal" aria-label="Comida">${MEALS.map(([k, l]) => `<option value="${k}"${st.meal === k ? ' selected' : ''}>${l}${st.date !== ds() ? ' · ' + esc(fday(st.date).toLowerCase()) : ''}</option>`).join('')}</select>${st.entry ? '<button class="btn sec danger" data-a="fsDel">Quitar</button>' : ''}<button class="btn pri" data-a="fsAdd">${st.entry ? 'Guardar' : 'Añadir'}</button>`};
 }
 FI.fsG = (t, ev, o) => { o.st.g = t.value; $('#fsCalc', o.el).innerHTML = fsCalc(o.st.f, o.st.g); };
@@ -1601,6 +1616,7 @@ A.fsAdd = (t, ev, o) => {
     saveD(day); afterAdd(st.date, 'Guardado');
     return;
   }
+  if (st.f.src === 'off' && !S.foods.some(x => x.id === st.f.id)) saveFood(st.f);
   day.m[st.meal].push({k: uid(), fid: st.f.id, n: st.f.n, g, f: snap(st.f)});
   S.lastG[st.f.id] = g; S.recent = [st.f.id, ...S.recent.filter(x => x !== st.f.id)].slice(0, 25); touchS(); saveD(day);
   const msg = `${st.f.n}: añadido a ${MN[st.meal].toLowerCase()}`;
@@ -1762,7 +1778,7 @@ A.nDay = t => { NV.date = addD(NV.date, +t.dataset.d); if (NV.date > ds()) NV.da
 A.nToday = () => { NV.date = ds(); render(); };
 
 /* ===== pasos: anillo del día, semana y mes (se apuntan a mano) ===== */
-const stOf = d => Math.max(0, Math.round(+(D[d] && D[d].st) || 0));
+const stOf = d => Math.max(0, Math.round(Math.max(+(D[d] && D[d].st) || 0, +(D[d] && D[d].sa) || 0)));
 const stGoals = () => ({d: 8000, w: 56000, m: 240000, ...(S.set.pasos || {})});
 function stRange(from, n){ let t = 0, hit = 0; const g = stGoals().d; for (let i = 0; i < n; i++) { const v = stOf(addD(from, i)); t += v; if (v >= g) hit++; } return {t, hit}; }
 const weekStart = d => ds(monday(pd(d)));
@@ -1780,7 +1796,7 @@ function stRing(v, g, size = 132){
 function stBar(lab, v, g){ return `<div class="stl"><div class="str"><span>${lab}</span><b>${n0(v)}</b><small>/ ${n0(g)}</small></div><div class="bar"><i style="width:${g > 0 ? Math.min(100, v / g * 100).toFixed(1) : 0}%;background:var(--grn)"></i></div></div>`; }
 function stepsCard(d){
   const g = stGoals(), v = stOf(d), wk = stRange(weekStart(d), 7).t, mo = stRange(monthStart(d), monthLen(d)).t, x = stExtra(v);
-  return `<section class="card" id="pasos"><div class="cardh"><h2 class="sl">Pasos</h2><button class="link" data-a="stOpen">${ic('plus')} Apuntar</button></div><div class="stp"><button class="stbtn" data-a="stOpen" aria-label="Apuntar pasos">${stRing(v, g.d, 124)}</button><div class="stside">${stBar('Semana', wk, g.w)}${stBar('Mes', mo, g.m)}<p class="note">${v ? `≈ ${n1(x.km)} km · ${n0(x.kcal)} kcal` : 'Apunta los pasos que marca tu móvil.'}</p></div></div></section>`;
+  return `<section class="card" id="pasos"><div class="cardh"><h2 class="sl">Pasos</h2><button class="link" data-a="stOpen">${ic('plus')} Apuntar</button></div><div class="stp"><button class="stbtn" data-a="stOpen" aria-label="Apuntar pasos">${stRing(v, g.d, 124)}</button><div class="stside">${stBar('Semana', wk, g.w)}${stBar('Mes', mo, g.m)}<p class="note">${v ? `≈ ${n1(x.km)} km · ${n0(x.kcal)} kcal` : hcOn() ? 'Se apuntan solos desde Salud conectada.' : 'Apunta los pasos que marca tu móvil.'}</p>${hcOn() ? `<p class="note hcmini">${ic('walk')} Automáticos · ${esc(hcAgo())}</p>` : ''}</div></div></section>`;
 }
 function stSheet(date){
   const d = date || NV.date;
@@ -1790,9 +1806,9 @@ function stSheet(date){
     const bars = days.map((x, i) => { const v = vals[i]; return `<div class="w7${x === st.d ? ' sel' : ''}"><b>${v ? (v >= 1000 ? n1(v / 1000) + 'k' : n0(v)) : ''}</b><span class="trk"><span class="gl" style="bottom:${(g.d / mx * 100).toFixed(1)}%"></span><i class="col${v ? '' : ' zero'}" style="height:${v ? Math.max(3, v / mx * 100).toFixed(1) : 3}%;background:${v >= g.d ? 'var(--grn)' : v ? '#4c8dff' : ''}"></i></span><small>${'LMXJVSD'[i]}</small></div>`; }).join('');
     const passed = Math.min(monthLen(st.d), st.d.slice(0, 7) === today.slice(0, 7) ? +today.slice(8) : monthLen(st.d));
     return {h: `<div class="shtt"><h2>Pasos</h2><p class="muted small">${esc(fday(st.d))}</p></div>${xBtn}`,
-      b: `<label class="f">Pasos del día<input class="in big" inputmode="numeric" data-f="stV" data-enter="stSave" value="${esc(st.v)}" placeholder="0" autocomplete="off"></label>
+      b: `${hcBox(st.d)}<label class="f">${hcOn() ? 'Corregir el total del día' : 'Pasos del día'}<input class="in big" inputmode="numeric" data-f="stV" data-enter="stSave" value="${esc(st.v)}" placeholder="${stOf(st.d) || 0}" autocomplete="off"></label>
        <div class="units">${[500, 1000, 2000, 5000].map(n => `<button class="chip" data-a="stAdd" data-n="${n}">+${n0(n)}</button>`).join('')}</div>
-       <p class="note">Escribe el total que marca la app de salud de tu móvil (Google Fit, Samsung Health, StepsApp…). Si lo apuntas varias veces, se queda el último.</p>
+       <p class="note">${hcOn() ? 'Los pasos de Salud conectada se apuntan solos. Si caminaste sin el móvil, escribe aquí el total del día: se queda la cifra más alta.' : 'Escribe el total que marca la app de salud de tu móvil (Google Fit, Samsung Health, StepsApp…). Si lo apuntas varias veces, se queda el último.'}</p>
        <section><h3>Esta semana</h3><div class="week7 stw">${bars}</div><p class="note">Línea discontinua: tu meta diaria de ${n0(g.d)}.</p></section>
        <section><h3>Este mes</h3><div class="tiles"><div class="tile"><b>${n0(mo.t)}</b><span>pasos de ${n0(g.m)}</span></div><div class="tile"><b>${n0(passed ? mo.t / passed : 0)}</b><span>media al día</span></div><div class="tile"><b>${mo.hit}</b><span>días con la meta</span></div></div></section>
        <button class="link" data-a="stGoalsOpen">${ic('gear')} Cambiar metas</button>`,
@@ -2049,7 +2065,7 @@ async function offFind(o){
   st.busy = true; st.err = ''; renderSheet(o);
   try {
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,generic_name_es,brands,nutriments,nova_group,categories_tags,ingredients_tags,serving_quantity,quantity`, {signal: ctl.signal});
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,generic_name_es,brands,nutriments,nova_group,categories_tags,ingredients_tags,additives_tags,serving_quantity,quantity`, {signal: ctl.signal});
     clearTimeout(to);
     const j = await r.json();
     if (!j || j.status !== 1 || !j.product) throw {code: 'nf'};
@@ -2080,6 +2096,8 @@ function offFood(p, code){
   const food = {id: 'o' + code, bc: code, n: brand && !norm(name).includes(norm(brand)) ? `${name} (${brand})` : name, cat,
     k: Math.round(k != null ? k : 4 * (pr || 0) + 4 * (c || 0) + 9 * (f || 0)), p: r1(pr), c: r1(c), s: r1(g('sugars_100g')), fi: r1(g('fiber_100g')), f: r1(f), sf: r1(g('saturated-fat_100g')), sa: r1(g('salt_100g') != null ? g('salt_100g') : (g('sodium_100g') || 0) * 2.5),
     nova: [1, 2, 3, 4].includes(+p.nova_group) ? +p.nova_group : 3, a: ings.some(x => OFF_SUGAR.includes(x)) ? 1 : 0, l: cat === 'bebida' ? 1 : 0, x: (g('alcohol_100g') || 0) > 0.5 ? 1 : 0, F: 0, src: 'off', un: []};
+  if (Array.isArray(p.additives_tags)) food.ad = [...new Set(p.additives_tags.map(addCode).filter(c => /^\d{3,4}[a-z]*$/.test(c)))].slice(0, 40);
+  const ct = cats.filter(x => /^en:[a-z0-9-]+$/.test(x)); if (ct.length) food.ct = ct.slice(-3);
   if (food.s > food.c) food.s = food.c; if (food.sf > food.f) food.sf = food.f;
   const sq = +p.serving_quantity; if (sq > 0 && sq < 3000) food.un.push(['ración', Math.round(sq)]);
   return food;
@@ -2284,6 +2302,7 @@ function renderLogin(){
    <img class="lglogo" src="icons/icon-192.png" alt="" width="72" height="72">
    <h1>Nova<span class="lgy">lift</span></h1>
    <p class="lgsub">Entra para guardar tus entrenos, pesos y comidas en tu cuenta. Los tendrás en cualquier móvil.</p>
+   ${privCheck()}
    <button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
    <div class="lgor"><span>o con tu correo</span></div>
    <label class="f">Correo<input class="in" type="email" id="lgMail" autocomplete="email" inputmode="email" placeholder="tu@correo.com"></label>
@@ -2305,7 +2324,7 @@ function loginErr(e){
   if ($('#login') && !$('#login').hidden) renderLogin(); else if (LG.err) toast(LG.err);
 }
 A.lgGoogle = async () => {
-  if (!FBA) return; LG.busy = true; LG.err = ''; renderLogin();
+  if (!FBA || !privGate()) return; LG.busy = true; LG.err = ''; renderLogin();
   const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({prompt: 'select_account'});
   try { await FBA.signInWithPopup(prov); LG.busy = false; }
   catch (e) {
@@ -2316,7 +2335,8 @@ A.lgGoogle = async () => {
 A.lgMailGo = async () => {
   if (!FBA || LG.busy) return;
   const mail = ($('#lgMail') || {}).value || '', pass = ($('#lgPass') || {}).value || '';
-  if (!mail.trim() || !pass) { LG.err = 'Escribe tu correo y tu contraseña.'; renderLogin(); return; }
+  if (!mail.trim() || !pass) { LG.err = 'Escribe tu correo y tu contraseña.'; renderLogin(); $('#lgMail').value = mail; return; }
+  if (!privGate()) { $('#lgMail').value = mail; $('#lgPass').value = pass; return; }
   LG.busy = true; LG.err = ''; LG.msg = ''; renderLogin(); $('#lgMail').value = mail; $('#lgPass').value = pass;
   try { if (LG.mode === 'up') await FBA.createUserWithEmailAndPassword(mail.trim(), pass); else await FBA.signInWithEmailAndPassword(mail.trim(), pass); LG.busy = false; }
   catch (e) { loginErr(e); const m = $('#lgMail'); if (m) m.value = mail; }
@@ -2340,7 +2360,8 @@ A.lgOut = async () => {
 function accountCard(){
   const u = SYNC.user;
   return `<section class="card" id="cuenta"><h2 class="sl">Tu cuenta</h2>${u
-    ? `<div class="row">Conectado como<span class="muted" style="text-align:right;overflow-wrap:anywhere">${esc(u.email || '')}</span></div><div class="btns"><button class="btn ghost danger" data-a="lgOut">Cerrar sesión</button></div>`
+    ? `<div class="row">Conectado como<span class="muted" style="text-align:right;overflow-wrap:anywhere">${esc(u.email || '')}</span></div><div class="btns"><button class="btn sec" data-a="exportData">Descargar mis datos</button><button class="btn sec" data-a="privOpen">Aviso de privacidad</button></div>
+       <div class="btns"><button class="btn ghost" data-a="lgOut">Cerrar sesión</button><button class="btn ghost danger" data-a="delOpen">Eliminar mi cuenta</button></div>`
     : `<p class="muted">Sin cuenta, tus datos solo están en este móvil. Entra con Google o con tu correo para tenerlos a salvo y en cualquier dispositivo.</p><div class="btns"><button class="btn pri" data-a="lgOpen">Entrar o crear cuenta</button></div>`}</section>`;
 }
 const ajSolo = VIEWS.ajustes;
@@ -2357,6 +2378,8 @@ function afterSync(){
   restUI(); render();
   if (SYNC.ok || SYNC.st === 'local') maybeOnboard();
   if (SYNC.user && SYNC.ok && !PUSH.once) { PUSH.once = 1; pushSync(); }
+  privAfter();
+  if (SYNC.user && SYNC.ok) hcPull();
 }
 
 
@@ -2364,7 +2387,7 @@ function afterSync(){
 const OB = {step: 1};
 const profOk = () => { const p = S.prof; return num(p.age) > 0 && num(p.h) > 0 && (num(p.kg) > 0 || num(lastBw()) > 0); };
 function maybeOnboard(){
-  if (profOk() || S.set.onb) return;
+  if (profOk() || S.set.onb || privNeed()) return;
   const lg = $('#login'); if (lg && !lg.hidden) return;
   OB.step = 1; showOnb();
 }
@@ -2534,6 +2557,484 @@ function vAjustesNova(){
 VIEWS.ajustes = vAjustesNova;
 SECTIONS.push({t: 'Avisos y recordatorios', k: 'avisos notificaciones recordatorio creatina agua proteina', ic: 'bell', fn: () => { go('ajustes'); jumpTo('avisos'); }},
   {t: 'Tu perfil: peso, estatura y unidades', k: 'perfil peso estatura altura unidades libras pulgadas kg cm', ic: 'user', fn: () => { go('ajustes'); jumpTo('perfil'); }});
+
+
+/* ===== privacidad: aviso, consentimiento, descargar y eliminar la cuenta ===== */
+const PRIV = {v: 1, fecha: '5 de diciembre de 2026', resp: 'Jorge García León', mail: 'jorgesierrilla@gmail.com'};
+const PRIV_LS = 'novalift-privacidad';
+const privLocal = () => { try { const x = JSON.parse(lsg(PRIV_LS) || 'null'); return x && x.v >= PRIV.v ? x : null; } catch (e) { return null; } };
+const privOk = () => !!((S.set.priv && S.set.priv.v >= PRIV.v) || privLocal());
+/* hace falta pedirlo si hay cuenta y no consta la aceptación */
+const privNeed = () => !!(SYNC.user && SYNC.ok && !privOk());
+
+function privText(){
+  return `<div class="pvtx">
+  <p class="note">Versión ${PRIV.v} · ${esc(PRIV.fecha)}</p>
+  <h3>Quién es el responsable</h3>
+  <p>${esc(PRIV.resp)}, creador de Novalift, una app personal y sin ánimo de lucro. Contacto: <a href="mailto:${esc(PRIV.mail)}">${esc(PRIV.mail)}</a>.</p>
+  <h3>Qué datos se guardan</h3>
+  <ul><li>Tu <b>correo</b> y, si entras con Google, tu nombre y foto de perfil.</li>
+  <li>Tu <b>perfil</b>: sexo, edad, peso, estatura, nivel de actividad, objetivo y, si lo pones, tu % de grasa. Pueden ser <b>datos de salud</b>.</li>
+  <li>Lo que apuntas en la app: entrenos, pesos, comidas, agua, creatina, pasos y ajustes.</li>
+  <li>Para los avisos: un identificador de notificaciones de tu móvil, tu zona horaria y las horas que elijas.</li>
+  <li>Si conectas la app <b>Novalift Pasos</b> (Android): los pasos de cada día que cuenta tu móvil en Salud conectada, guardados con un código aleatorio que solo conocen tu cuenta y esa app.</li></ul>
+  <p>Nunca se guarda tu contraseña en claro: la gestiona Firebase de forma cifrada y nadie puede leerla. La app no accede a tu Gmail, tus contactos, tus fotos ni tu ubicación.</p>
+  <h3>Para qué</h3>
+  <p>Solo para que la app funcione: guardar y sincronizar tus datos, calcular tus calorías y macros y mandarte los avisos que actives. No se venden, no se usan para publicidad y no se comparten con nadie.</p>
+  <h3>Por qué se pueden tratar</h3>
+  <p>Por tu <b>consentimiento expreso</b>, que das al marcar la casilla (art. 6.1.a y 9.2.a del RGPD). Puedes retirarlo cuando quieras eliminando tu cuenta.</p>
+  <h3>Dónde se guardan y quién los ve</h3>
+  <p>En Google Firebase, que actúa como encargado del tratamiento con sus propias garantías de seguridad y de transferencia internacional de datos. Los avisos los envía un programa automático alojado en GitHub. Dentro de la app cada persona solo ve sus propios datos. Como administrador, el responsable podría acceder técnicamente a ellos, pero se compromete a no hacerlo salvo que tú se lo pidas (por ejemplo, para ayudarte con un problema).</p>
+  <p>Si usas la IA con tu propia clave, el texto que le pidas se envía directamente desde tu móvil a Anthropic. Al buscar un código de barras, ese código se consulta en Open Food Facts.</p>
+  <h3>Cuánto tiempo</h3>
+  <p>Mientras tengas la cuenta. Al eliminarla se borran tu cuenta y todos tus datos de forma definitiva.</p>
+  <h3>Tus derechos</h3>
+  <p>Puedes acceder a tus datos, corregirlos, descargarlos, retirar tu consentimiento y eliminarlos: todo desde Ajustes &gt; Tu cuenta, o escribiendo al correo de contacto. Si crees que no se respetan tus derechos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p>
+  <p>Para crear una cuenta debes tener al menos 14 años.</p></div>`;
+}
+function privSheet(){
+  openSheet({kind: 'priv', st: {}, render: () => ({h: `<h2>Aviso de privacidad</h2>${xBtn}`, b: privText()})});
+}
+A.privOpen = (t, ev) => { if (ev) ev.preventDefault(); privSheet(); };
+
+/* casilla en la pantalla de entrada */
+function privCheck(){
+  return `<label class="pvck"><input type="checkbox" id="lgPriv"${privLocal() ? ' checked' : ''}><span>He leído el <button class="link" data-a="privOpen">aviso de privacidad</button> y acepto que mis datos, incluidos peso y perfil físico, se guarden para que funcione la app.</span></label>`;
+}
+function privGate(){
+  const c = $('#lgPriv');
+  if (c && c.checked) { lss(PRIV_LS, JSON.stringify({v: PRIV.v, at: new Date().toISOString()})); return true; }
+  LG.err = 'Para entrar, marca la casilla del aviso de privacidad.'; LG.msg = '';
+  const mail = ($('#lgMail') || {}).value || ''; renderLogin(); const m = $('#lgMail'); if (m) m.value = mail;
+  return false;
+}
+
+/* cuentas que ya existían: se pide una vez */
+function privAfter(){
+  if (!(SYNC.user && SYNC.ok)) return;
+  if (S.set.priv && S.set.priv.v >= PRIV.v) return hidePv();
+  const loc = privLocal();
+  if (loc) { S.set.priv = loc; touchS(); return hidePv(); }
+  showPv();
+}
+function showPv(){
+  let el = $('#pv');
+  if (!el) { el = document.createElement('section'); el.id = 'pv'; el.setAttribute('aria-label', 'Privacidad'); document.body.append(el); }
+  el.hidden = false; document.documentElement.classList.add('lock');
+  el.innerHTML = `<div class="lgin"><img class="lglogo" src="icons/icon-192.png" alt="" width="72" height="72">
+   <h1>Tu privacidad</h1>
+   <p class="lgsub">Antes de seguir, revisa cómo se guardan tus datos en tu cuenta. Solo hace falta una vez.</p>
+   <div class="pvbox">${privText()}</div>
+   <button class="btn pri big" data-a="pvYes">Acepto</button>
+   <button class="link lgskip" data-a="pvNo">No acepto: cerrar sesión</button></div>`;
+}
+function hidePv(){ const el = $('#pv'); if (el) el.hidden = true; if (!$('.sw') && !($('#login') && !$('#login').hidden)) document.documentElement.classList.remove('lock'); }
+A.pvYes = () => {
+  const x = {v: PRIV.v, at: new Date().toISOString()};
+  lss(PRIV_LS, JSON.stringify(x)); S.set.priv = x; touchS(); hidePv(); render(); maybeOnboard();
+};
+A.pvNo = async () => {
+  try { await FBA.signOut(); } catch (e) { /* nada */ }
+  S = DEF(); W = {}; D = {}; LIVE = {u: 0, w: null, rest: null}; Q.clear();
+  try { localStorage.removeItem(LK); } catch (e) { /* nada */ }
+  location.reload();
+};
+
+/* eliminar la cuenta y todos sus datos */
+const DELK = 'novalift-eliminada';
+function delSheet(){
+  const u = SYNC.user; if (!u) return;
+  const goo = (u.providerData || []).some(p => p && p.providerId === 'google.com');
+  openSheet({kind: 'del', cls: 'narrow', st: {goo, pass: '', busy: false, err: ''}, render: o => ({h: `<h2>Eliminar mi cuenta</h2>${xBtn}`,
+    b: `<p>Se borrarán <b>para siempre</b> tu cuenta (${esc(u.email || '')}) y todo lo guardado en ella: entrenos, pesos, comidas, perfil, pasos y avisos. No se puede deshacer.</p>
+    <p class="note">Si quieres conservar algo, descarga antes tus datos.</p>
+    <div class="btns"><button class="btn sec" data-a="exportData">Descargar mis datos</button></div>
+    ${o.st.goo ? '<p class="note">Por seguridad, Google te pedirá que confirmes que eres tú.</p>' : `<label class="f">Tu contraseña, para confirmar<input class="in" type="password" autocomplete="current-password" data-f="delPass" value="${esc(o.st.pass)}"></label>`}
+    ${o.st.err ? `<p class="err">${esc(o.st.err)}</p>` : ''}`,
+    f: `<button class="btn delb" data-a="delGo"${o.st.busy ? ' disabled' : ''}>${o.st.busy ? '<span class="spin"></span> Eliminando…' : 'Eliminar para siempre'}</button>`})});
+}
+FI.delPass = (t, ev, o) => { o.st.pass = t.value; };
+A.delOpen = () => delSheet();
+A.delGo = async (t, ev, o) => {
+  const u = SYNC.user; if (!u || o.st.busy) return;
+  if (!o.st.goo && !o.st.pass) { o.st.err = 'Escribe tu contraseña.'; renderSheet(o); return; }
+  o.st.busy = true; o.st.err = ''; renderSheet(o);
+  /* 1. confirmar que eres tú (Firebase lo exige para borrar una cuenta) */
+  try {
+    if (o.st.goo) await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+    else await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, o.st.pass));
+  } catch (e) {
+    const c = (e && e.code) || '';
+    o.st.busy = false;
+    o.st.err = /wrong-password|invalid-credential|invalid-login/.test(c) ? 'Contraseña incorrecta.' : /popup-closed|cancelled-popup/.test(c) ? '' : /popup-blocked/.test(c) ? 'El navegador ha bloqueado la ventana de Google. Vuelve a pulsar.' : /network/.test(c) ? 'Sin conexión. Conéctate a internet.' : 'No se ha podido confirmar' + (c ? ` (${c})` : '') + '.';
+    renderSheet(o); return;
+  }
+  /* 2. parar la sincronización para que nada vuelva a subirse */
+  SYNC.ok = false; Q.clear(); clearTimeout(qTimer);
+  /* 3. borrar los datos y después la cuenta */
+  try {
+    const fs = firebase.firestore(), main = fs.doc('users/' + u.uid + '/data/main');
+    for (const sub of ['w', 'd']) {
+      const q = await main.collection(sub).get();
+      for (let i = 0; i < q.docs.length; i += 400) { const b = fs.batch(); q.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+    }
+    await main.delete(); await fs.doc('users/' + u.uid + '/data/live').delete(); await fs.doc('push/' + u.uid).delete().catch(() => {});
+    await hcForget();
+    await u.delete();
+  } catch (e) {
+    o.st.busy = false; SYNC.ok = true; schedQ();
+    o.st.err = 'No se ha podido eliminar todo' + (e && e.code ? ` (${e.code})` : '') + '. Comprueba la conexión y vuelve a intentarlo.';
+    renderSheet(o); return;
+  }
+  /* 4. limpiar este móvil */
+  S = DEF(); W = {}; D = {}; LIVE = {u: 0, w: null, rest: null};
+  try { [LK, PRIV_LS, 'novagym-avisos', SKIP_LS].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(DELK, '1'); } catch (e2) { /* nada */ }
+  location.reload();
+};
+try { if (sessionStorage.getItem(DELK)) { sessionStorage.removeItem(DELK); setTimeout(() => toast('Tu cuenta y todos tus datos se han eliminado'), 600); } } catch (e) { /* nada */ }
+SECTIONS.push({t: 'Privacidad: aviso, descargar o eliminar mis datos', k: 'privacidad datos rgpd eliminar borrar cuenta descargar consentimiento', ic: 'user', fn: () => { go('ajustes'); jumpTo('cuenta'); }});
+
+
+/* ===== Nutrición: aditivos, nota de 0 a 100 y alternativas más sanas ===== */
+/* Niveles: 2 = mejor evitarlo, 1 = con moderación, 0 = sin riesgos conocidos.
+   Clasificación orientativa a partir de las evaluaciones de la EFSA y la IARC y de la normativa de la UE. */
+const ADD_LV = {2: 'Mejor evitarlo', 1: 'Con moderación', 0: 'Sin riesgos conocidos'};
+const ADD_DOT = {2: 'r', 1: 'a', 0: 'g'};
+const ADD_WHY = {
+  nit: 'Puede formar nitrosaminas, relacionadas con el cáncer colorrectal en las carnes procesadas.',
+  sou: 'En la UE la etiqueta debe avisar de que puede afectar a la actividad y la atención de los niños.',
+  ti: 'Prohibido en alimentos en la UE desde 2022.',
+  ery: 'En la UE solo se permite en cerezas de cóctel y EE. UU. lo ha prohibido en alimentos.',
+  bha: 'La IARC lo clasifica como posible cancerígeno (grupo 2B).',
+  fos: 'La EFSA fijó un límite diario: tomar demasiados fosfatos se asocia a problemas de riñón y de corazón.',
+  ben: 'Junto con vitamina C puede formar benceno, y en algunas personas sensibles da reacciones.',
+  sul: 'Puede dar reacciones en personas sensibles o con asma; por eso es un alérgeno que debe destacarse en la etiqueta.',
+  edu: 'Es seguro por debajo de su límite diario, pero la OMS desaconseja los edulcorantes para controlar el peso.',
+  asp: 'Es seguro por debajo de su límite diario, pero la IARC lo considera posible cancerígeno (2B) y la OMS desaconseja los edulcorantes para controlar el peso.',
+  emu: 'Estudios recientes lo relacionan con cambios en la flora intestinal; en personas la evidencia aún es limitada.',
+  car: 'Puede contener 4-MEI, una sustancia en estudio; la EFSA le fijó un límite diario.',
+  col: 'Colorante sintético; algunas personas pueden ser sensibles.',
+  alu: 'Contiene aluminio; la EFSA recomienda no pasarse de su límite semanal.',
+  ant: 'Antioxidante sintético con un límite diario estricto; sigue en estudio.',
+  hex: 'Libera formaldehído; su uso está muy restringido.',
+  eri: 'Estudios recientes lo relacionan con más riesgo cardiovascular y está en revisión.'
+};
+const ADD = (() => {
+  const T = {};
+  const put = (lv, why, list) => list.split('|').forEach(x => { const i = x.indexOf(':'); T[x.slice(0, i)] = [x.slice(i + 1), lv, why]; });
+  put(2, 'nit', '249:nitrito potásico|250:nitrito sódico|251:nitrato sódico|252:nitrato potásico');
+  put(2, 'sou', '102:tartrazina|104:amarillo de quinoleína|110:amarillo ocaso FCF|122:azorrubina|124:rojo cochinilla A|129:rojo allura AC');
+  put(2, 'ti', '171:dióxido de titanio');
+  put(2, 'ery', '127:eritrosina');
+  put(2, 'bha', '320:BHA (butilhidroxianisol)');
+  put(2, 'hex', '239:hexametilentetramina');
+  put(1, 'fos', '338:ácido fosfórico|339:fosfatos sódicos|340:fosfatos potásicos|341:fosfatos cálcicos|343:fosfatos magnésicos|450:difosfatos|451:trifosfatos|452:polifosfatos');
+  put(1, 'ben', '210:ácido benzoico|211:benzoato sódico|212:benzoato potásico|213:benzoato cálcico');
+  put(1, 'sul', '220:dióxido de azufre|221:sulfito sódico|222:bisulfito sódico|223:metabisulfito sódico|224:metabisulfito potásico|226:sulfito cálcico|227:bisulfito cálcico|228:bisulfito potásico');
+  put(1, 'edu', '950:acesulfamo K|952:ciclamato|954:sacarina|955:sucralosa|961:neotamo');
+  put(1, 'asp', '951:aspartamo|962:sal de aspartamo-acesulfamo');
+  put(1, 'emu', '407:carragenanos|407a:alga Eucheuma transformada|433:polisorbato 80|432:polisorbato 20|435:polisorbato 60|436:polisorbato 65|466:carboximetilcelulosa');
+  put(1, 'car', '150c:caramelo amónico|150d:caramelo de sulfito amónico');
+  put(1, 'col', '131:azul patente V|133:azul brillante FCF|142:verde S|151:negro brillante BN|155:marrón HT|180:litolrubina BK');
+  put(1, 'alu', '173:aluminio|554:silicato de aluminio y sodio|555:silicato de aluminio y potasio|556:silicato de aluminio y calcio|559:silicato de aluminio');
+  put(1, 'ant', '310:galato de propilo|319:TBHQ|321:BHT (butilhidroxitolueno)|385:EDTA cálcico disódico');
+  put(1, 'eri', '968:eritritol');
+  put(0, '', '100:curcumina|101:riboflavina|120:carmín (cochinilla)|132:indigotina|140:clorofilas|141:complejos cúpricos de clorofilas|150a:caramelo natural|150b:caramelo de sulfito cáustico|153:carbón vegetal|160a:carotenos|160b:annato|160c:extracto de pimentón|160d:licopeno|160e:beta-apo-8\'-carotenal|161b:luteína|162:rojo de remolacha|163:antocianinas|170:carbonato cálcico|172:óxidos de hierro'
+    + '|200:ácido sórbico|202:sorbato potásico|234:nisina|235:natamicina|260:ácido acético|261:acetato potásico|262:acetatos sódicos|263:acetato cálcico|270:ácido láctico|280:ácido propiónico|281:propionato sódico|282:propionato cálcico|290:dióxido de carbono|296:ácido málico|297:ácido fumárico'
+    + '|300:ácido ascórbico (vitamina C)|301:ascorbato sódico|302:ascorbato cálcico|304:palmitato de ascorbilo|306:tocoferoles (vitamina E)|307:alfa-tocoferol|315:ácido eritórbico|316:eritorbato sódico|322:lecitinas|325:lactato sódico|326:lactato potásico|327:lactato cálcico|330:ácido cítrico|331:citratos sódicos|332:citratos potásicos|333:citratos cálcicos|334:ácido tartárico|335:tartratos sódicos|336:tartratos potásicos|350:malatos sódicos|392:extractos de romero'
+    + '|400:ácido algínico|401:alginato sódico|402:alginato potásico|404:alginato cálcico|406:agar-agar|410:goma garrofín|412:goma guar|413:goma tragacanto|414:goma arábiga|415:goma xantana|417:goma tara|418:goma gellan|420:sorbitol|421:manitol|422:glicerol|425:konjac|440:pectinas|442:fosfátidos de amonio|460:celulosa|461:metilcelulosa|463:hidroxipropilcelulosa|464:hidroxipropilmetilcelulosa'
+    + '|471:mono- y diglicéridos de ácidos grasos|472a:ésteres acéticos de mono- y diglicéridos|472b:ésteres lácticos de mono- y diglicéridos|472c:ésteres cítricos de mono- y diglicéridos|472e:ésteres de ácido diacetiltartárico|475:ésteres de poliglicerol|476:polirricinoleato de poliglicerol|481:estearoil-2-lactilato sódico|482:estearoil-2-lactilato cálcico|491:monoestearato de sorbitano'
+    + '|500:carbonatos sódicos (bicarbonato)|501:carbonatos potásicos|503:carbonatos amónicos|504:carbonatos magnésicos|507:ácido clorhídrico|508:cloruro potásico|509:cloruro cálcico|511:cloruro magnésico|516:sulfato cálcico|524:hidróxido sódico|525:hidróxido potásico|551:dióxido de silicio|552:silicato cálcico|570:ácidos grasos|575:glucono-delta-lactona|577:gluconato potásico|578:gluconato cálcico'
+    + '|620:ácido glutámico|621:glutamato monosódico|627:guanilato disódico|631:inosinato disódico|635:ribonucleótidos disódicos|640:glicina|900:dimeticona|901:cera de abejas|903:cera carnauba|904:goma laca|920:L-cisteína|938:argón|941:nitrógeno|942:óxido nitroso|948:oxígeno'
+    + '|953:isomaltitol|957:taumatina|959:neohesperidina DC|960:glucósidos de esteviol|965:maltitol|966:lactitol|967:xilitol|999:extracto de quillaya|1100:amilasa|1103:invertasa|1105:lisozima|1200:polidextrosa'
+    + '|1404:almidón oxidado|1410:fosfato de monoalmidón|1412:fosfato de dialmidón|1414:fosfato de dialmidón acetilado|1420:almidón acetilado|1422:adipato de dialmidón acetilado|1440:almidón hidroxipropilado|1442:fosfato de dialmidón hidroxipropilado|1450:octenilsuccinato sódico de almidón|1505:citrato de trietilo|1520:propilenglicol');
+  return T;
+})();
+/* "en:e322i" -> "322i" */
+const addCode = t => String(t || '').toLowerCase().replace(/^[a-z]{2}:/, '').replace(/^e/, '').replace(/[^0-9a-z]/g, '');
+function addInfo(code){
+  const c = addCode(code);
+  const hit = ADD[c] || ADD[c.replace(/[a-z]+$/, '')] || null;
+  return {c: 'E' + c, n: hit ? hit[0] : 'Aditivo', lv: hit ? hit[1] : 0, w: hit && hit[2] ? ADD_WHY[hit[2]] : ''};
+}
+/* nota de 0 a 100 coherente con el semáforo: rojo 0-39, ámbar 40-69, verde 70-100 */
+function score100(r){
+  const s = r.sc;
+  if (r.v === 'g') return Math.round(70 + Math.min(30, (Math.min(s, 9) - 3) * 5));
+  if (r.v === 'a') return Math.round(40 + (Math.max(-2, Math.min(2, s)) + 2) / 4 * 29);
+  return Math.max(0, Math.round(39 - (Math.min(Math.max(-s, 3), 11) - 3) / 8 * 39));
+}
+function addHTML(f){
+  if (!Array.isArray(f.ad)) return '';
+  if (!f.ad.length) return `<section><h3>Aditivos</h3><p class="addnone"><span class="vd v-g"></span>No lleva aditivos</p></section>`;
+  const list = f.ad.map(addInfo).sort((a, b) => b.lv - a.lv);
+  return `<section><h3>Aditivos <span class="muted small">· ${list.length}</span></h3><div class="addl">${list.map(a => a.w
+    ? `<details class="addi"><summary><span class="vd v-${ADD_DOT[a.lv]}"></span><b>${esc(a.c)}</b><span class="an">${esc(a.n)}</span><small>${ADD_LV[a.lv]}</small></summary><p>${esc(a.w)}</p></details>`
+    : `<div class="addi"><div class="ar"><span class="vd v-${ADD_DOT[a.lv]}"></span><b>${esc(a.c)}</b><span class="an">${esc(a.n)}</span><small>${ADD_LV[a.lv]}</small></div></div>`).join('')}</div>
+  <p class="note">Toca uno para ver el motivo. Es una guía orientativa basada en la EFSA y la IARC: todos los aditivos permitidos en la UE son legales y seguros por debajo de su límite diario.</p></section>`;
+}
+
+/* ===== alternativas más sanas ===== */
+function altLocal(f, strict){
+  const r0 = rate(f), s0 = score100(r0); if (r0.v === 'g') return [];
+  const tk = new Set(toks(f.n).filter(w => w.length > 3)), raw = s => /\bcrud[oa]s?\b|\(sec[oa]s?\)/.test(norm(s)), r0raw = raw(f.n);
+  return FOODS.filter(x => x.cat === f.cat && x.id !== f.id && !x.x)
+    .map(x => { const r = rate(x); return {f: x, r, n: score100(r), rel: toks(x.n).filter(w => tk.has(w)).length, mis: raw(x.n) !== r0raw ? 1 : 0}; })
+    .filter(x => x.r.v === 'g' && x.n > s0 && (!strict || x.rel > 0))
+    .sort((a, b) => b.rel - a.rel || a.mis - b.mis || b.n - a.n).slice(0, 3);
+}
+function altRow(f, key){
+  const r = rate(f);
+  return `<button class="frow" data-a="altPick" data-k="${key}"><span class="fn">${esc(f.n)}<small>${n0(f.k)} kcal · P ${n1(f.p)} · H ${n1(f.c)} · G ${n1(f.f)} por 100 ${unitOf(f)}${f.src === 'off' ? ' · Open Food Facts' : ''}</small></span><span class="vtag"><span class="vsc v-${r.v}">${score100(r)}</span></span></button>`;
+}
+function altHTML(st){
+  const f = st.f, r = rate(f); if (r.v === 'g') return '';
+  const off = Array.isArray(f.ct) && f.ct.length > 0;
+  st.altL = altLocal(f, f.src === 'off');
+  const a = st.alt || {}, rows = [...st.altL.map((x, i) => altRow(x.f, 'l' + i)), ...(a.list || []).map((x, i) => altRow(x, 'o' + i))];
+  if (!rows.length && !off) return '';
+  let h = `<section class="alts"><h3>${ic('swap')} Alternativas más sanas</h3>${rows.join('')}`;
+  if (off) {
+    if (a.busy) h += '<div class="status"><span class="spin"></span><span>Buscando productos parecidos…</span></div>';
+    else if (!a.done) h += `<button class="btn sec" data-a="altOff">${ic('search')} Buscar productos parecidos en el súper</button>`;
+    else if (!(a.list || []).length) h += `<p class="note">${esc(a.err || 'No he encontrado productos parecidos con mejor nota en Open Food Facts.')}</p>`;
+  }
+  return h + `<p class="note">${off ? 'Productos de la misma categoría con mejor nota según tu criterio.' : 'De la base de la app, de la misma categoría y con mejor nota.'}</p></section>`;
+}
+function foodExtras(st){ return addHTML(st.f) + altHTML(st); }
+A.altPick = (t, ev, o) => {
+  const k = t.dataset.k || '', i = +k.slice(1), st = o.st;
+  const f = k[0] === 'l' ? (st.altL[i] || {}).f : ((st.alt || {}).list || [])[i];
+  if (f) foodSheet({f, meal: st.meal, date: st.date});
+};
+const OFF_FIELDS = 'code,product_name,product_name_es,generic_name_es,brands,nutriments,nova_group,categories_tags,ingredients_tags,additives_tags,serving_quantity';
+async function getJSON(url, ms){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 15000);
+  try { const r = await fetch(url, {signal: ctl.signal}); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } finally { clearTimeout(to); }
+}
+A.altOff = async (t, ev, o) => {
+  const st = o.st, f = st.f, s0 = score100(rate(f)), tags = (f.ct || []).slice(-2).reverse();
+  st.alt = {busy: true}; renderSheet(o);
+  const seen = new Set([f.bc]), found = [];
+  try {
+    for (const [tag, es] of [[tags[0], 1], [tags[1], 1], [tags[0], 0]]) {
+      if (!tag || found.length >= 5) continue;
+      const j = await getJSON(`https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(tag)}${es ? '&countries_tags=en:spain' : ''}&page_size=50&fields=${OFF_FIELDS}`);
+      for (const p of (j && j.products) || []) {
+        if (!p || !p.code || seen.has(p.code)) continue; seen.add(p.code);
+        const x = offFood(p, p.code); if (!x || !(x.k > 0)) continue;
+        const r = rate(x), n = score100(r);
+        if (r.v === 'g' && n > s0) found.push({f: x, n});
+      }
+    }
+    found.sort((a, b) => b.n - a.n);
+    st.alt = {done: true, list: found.slice(0, 5).map(x => x.f)};
+  } catch (e) {
+    st.alt = {done: true, list: [], err: navigator.onLine ? 'No he podido conectar con Open Food Facts. Inténtalo otra vez.' : 'Sin conexión: para buscar productos hace falta internet.'};
+  }
+  if (o.el.isConnected) renderSheet(o);
+};
+SECTIONS.push({t: 'Aditivos y alternativas más sanas', k: 'aditivos e yuka nota alternativa sano escanear', ic: 'barcode', fn: () => offSheet({date: NV.date})});
+
+
+/* ===== herramientas: RPE/RIR y series de calentamiento ===== */
+IC.gauge = '<path d="M3.5 16a8.5 8.5 0 1 1 17 0"/><path d="M12 16l4.2-5"/><circle cx="12" cy="16" r="1.4"/>';
+const RPE_SEEN = 'novalift-rpe-visto', WU_SEEN = 'novalift-calentamiento-visto';
+const RPE_ROWS = [['10', '0', 'No podías hacer ni una más'], ['9,5', '0-1', 'Quizá una más, o un poco más de peso'], ['9', '1', 'Te quedaba 1 repetición'], ['8,5', '1-2', 'Te quedaban 1 o 2'], ['8', '2', 'Te quedaban 2'], ['7', '3', 'Te quedaban 3: el peso subía rápido'], ['6', '4', 'Te quedaban 4 o más'], ['1-5', '5+', 'Calentamiento: muy fácil']];
+const rirChips = (k, v) => `<div class="units rirc" role="group">${[0, 1, 2, 3, 4].map(n => `<button class="chip" aria-pressed="${+v === n}" data-a="rpeRir" data-k="${k}" data-v="${n}">${n}<small>RPE ${10 - n}</small></button>`).join('')}</div>`;
+function rpeSheet(){
+  const seen = !!lsg(RPE_SEEN); lss(RPE_SEEN, '1');
+  openSheet({kind: 'rpe', st: {kg: '', r: '', rir: 2, tr: '', trir: 2, inc: 2.5}, render: o => ({h: `<h2>RPE y RIR</h2>${xBtn}`, b: `
+  <details class="explain"${seen ? '' : ' open'}><summary>${ic('spark')} ¿Qué es y para qué sirve?</summary>
+   <p><b>RIR</b> son las <b>repeticiones en reserva</b>: las que te quedaban al terminar la serie. Si haces 8 y podrías haber hecho 2 más, has entrenado a <b>RIR 2</b>.</p>
+   <p><b>RPE</b> es el <b>esfuerzo percibido</b>, del 1 al 10. Mide lo mismo, pero al revés: <b>RPE = 10 − RIR</b>. RPE 10 es no poder hacer ni una más (llegar al fallo).</p>
+   <p><b>Para qué sirve:</b> para elegir el peso según cómo estés ese día y entrenar duro sin llegar siempre al fallo. Para ganar músculo, la mayoría de las series funcionan bien a <b>RIR 1-3 (RPE 7-9)</b>. El fallo, mejor solo en la última serie o en máquinas.</p>
+   <p><b>Un truco:</b> al principio cuesta saber cuántas te quedaban, y casi todos pensamos que menos de las reales. Si dudas, apunta una más.</p>
+  </details>
+  <section><h3>La escala</h3><table class="rpet"><tr><th>RPE</th><th>RIR</th><th>Cómo se siente</th></tr>${RPE_ROWS.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join('')}</table></section>
+  <section><h3>1. Una serie que hayas hecho</h3><div class="grid2"><label class="f">Peso (kg)<input class="in" inputmode="decimal" data-f="rpeIn" data-k="kg" value="${esc(o.st.kg)}" placeholder="80" autocomplete="off"></label><label class="f">Repeticiones<input class="in" inputmode="numeric" data-f="rpeIn" data-k="r" value="${esc(o.st.r)}" placeholder="8" autocomplete="off"></label></div>
+   <span class="flab">¿Cuántas te quedaban? (RIR)</span>${rirChips('rir', o.st.rir)}<div id="rpeA">${rpeA(o.st)}</div></section>
+  <section><h3>2. ¿Cuánto peso pongo?</h3><label class="f">Repeticiones que quieres hacer<input class="in" inputmode="numeric" data-f="rpeIn" data-k="tr" value="${esc(o.st.tr)}" placeholder="10" autocomplete="off"></label>
+   <span class="flab">Dejando en reserva (RIR)</span>${rirChips('trir', o.st.trir)}
+   <label class="f">Redondear a<select class="in" data-f="rpeInc">${[[2.5, '2,5 kg (barra)'], [2, '2 kg (mancuernas)'], [1, '1 kg'], [5, '5 kg (máquinas)']].map(([v, l]) => `<option value="${v}"${+o.st.inc === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+   <div id="rpeB">${rpeB(o.st)}</div></section>
+  <p class="note">Se calcula con la fórmula de Epley contando también las repeticiones que te quedaban (repeticiones + RIR), igual que la calculadora de 1RM. Es más fiable entre 3 y 12 repeticiones.</p>`})});
+}
+function rpeA(st){
+  const kg = num(st.kg), r = Math.round(num(st.r)), rir = +st.rir || 0;
+  if (!(kg > 0 && r > 0)) return '<p class="empty">Escribe el peso y las repeticiones de una serie reciente.</p>';
+  const eff = r + rir;
+  return `<div class="gres"><span class="muted">Tu 1RM estimado</span><div class="wbig" style="font-size:44px">${n1(e1(kg, eff))} <small>kg</small></div><p class="note" style="margin:4px 0 0">${n1(kg)} kg × ${r} dejando ${rir} en reserva (RPE ${10 - rir}) equivale a unas ${eff} repeticiones hasta el fallo.</p></div>${eff > 15 ? '<p class="note">Con tantas repeticiones la estimación es poco fiable.</p>' : ''}`;
+}
+function rpeB(st){
+  const kg = num(st.kg), r = Math.round(num(st.r)), rir = +st.rir || 0, tr = Math.round(num(st.tr)), trir = +st.trir || 0, inc = +st.inc || 2.5;
+  if (!(kg > 0 && r > 0)) return '<p class="empty">Rellena primero el paso 1.</p>';
+  if (!(tr > 0)) return '<p class="empty">Escribe cuántas repeticiones quieres hacer.</p>';
+  const v = e1(kg, r + rir), w = rmFor(v, tr + trir, inc);
+  return `<div class="gres"><span class="muted">Ponte unos</span><div class="wbig" style="font-size:44px">${n1(w)} <small>kg</small></div><p class="note" style="margin:4px 0 0">Para ${tr} repeticiones dejando ${trir} en reserva (RPE ${10 - trir}).</p></div>
+   <div class="scroll"><table class="rmt"><tr><th>Si quieres dejar…</th>${[0, 1, 2, 3].map(x => `<th>RIR ${x}</th>`).join('')}</tr><tr><td>kg para ${tr} reps</td>${[0, 1, 2, 3].map(x => `<td>${n1(rmFor(v, tr + x, inc))}</td>`).join('')}</tr></table></div>
+   ${tr + trir > 15 ? '<p class="note">Con tantas repeticiones la estimación es poco fiable: tómalo como orientación.</p>' : ''}`;
+}
+function rpeUpd(o){ const a = $('#rpeA', o.el), b = $('#rpeB', o.el); if (a) a.innerHTML = rpeA(o.st); if (b) b.innerHTML = rpeB(o.st); }
+FI.rpeIn = (t, ev, o) => { o.st[t.dataset.k] = t.value; rpeUpd(o); };
+FC.rpeInc = (t, ev, o) => { o.st.inc = +t.value; rpeUpd(o); };
+A.rpeRir = (t, ev, o) => {
+  o.st[t.dataset.k] = +t.dataset.v;
+  t.parentNode.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === t)));
+  rpeUpd(o);
+};
+A.rpeCalc = () => rpeSheet();
+
+/* ----- series de calentamiento ----- */
+function wuPlan(kg, eq, bar){
+  const step = eq === 'bar' ? 2.5 : eq === 'db' ? 2 : 5, out = [];
+  if (!(kg > 0)) return out;
+  let prev = 0;
+  if (eq === 'bar') { if (kg <= bar + step) return out; out.push({kg: bar, r: 10, bar: 1}); prev = bar; }
+  const sch = kg >= 100 ? [[.4, 8], [.6, 5], [.75, 3], [.85, 2], [.92, 1]] : kg >= 60 ? [[.45, 8], [.65, 5], [.8, 3], [.9, 1]] : kg >= 25 ? [[.5, 8], [.7, 5], [.85, 3]] : [[.5, 10], [.75, 6]];
+  for (const [p, r] of sch) {
+    const w = Math.round(kg * p / step) * step;
+    if (w <= prev || w >= kg || w < step) continue;
+    out.push({kg: w, r}); prev = w;
+  }
+  return out;
+}
+function platesSide(total, bar){
+  let side = (total - bar) / 2; const out = [];
+  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= p - 1e-9) { out.push(p); side -= p; }
+  return out;
+}
+function wuOut(st){
+  const kg = num(st.kg), bar = +st.bar || 20;
+  if (!(kg > 0)) return '<p class="empty">Escribe el peso con el que vas a hacer tu primera serie de verdad.</p>';
+  const plan = wuPlan(kg, st.eq, bar);
+  if (!plan.length) return '<p class="note">Con ese peso no hace falta calentar con series aparte: haz 1 serie ligera de 10-15 repeticiones y empieza.</p>';
+  const unit = st.eq === 'db' ? ' por mancuerna' : '';
+  const rows = plan.map((s, i) => `<div class="wurow"><span class="wun">${i + 1}</span><span class="wuw"><span><b>${s.bar ? 'Barra sola' : n1(s.kg) + ' kg'}</b> × ${s.r}</span>${s.bar ? `<small>${n1(bar)} kg</small>` : st.eq === 'bar' ? `<small>Por lado: ${platesSide(s.kg, bar).map(n2).join(' + ') || '—'}</small>` : ''}</span><span class="wur">${i < plan.length - 1 ? '30-60 s' : '1-2 min'}</span></div>`).join('');
+  return `<div class="wul">${rows}<div class="wurow last"><span class="wun">${ic('dumb')}</span><span class="wuw"><b>${n1(kg)} kg${unit}</b><small>Tu primera serie efectiva</small></span><span class="wur"></span></div></div><p class="note">A la derecha, el descanso después de cada una. Pesos redondeados a ${st.eq === 'bar' ? '2,5' : st.eq === 'db' ? '2' : '5'} kg${unit}.</p>`;
+}
+function wuSheet(kg, eq, onAdd){
+  const seen = !!lsg(WU_SEEN); lss(WU_SEEN, '1');
+  openSheet({kind: 'wu', st: {kg: kg || '', eq: eq || 'bar', bar: S.set.bar || 20, onAdd}, render: o => ({h: `<h2>Series de calentamiento</h2>${xBtn}`, b: `
+  <details class="explain"${seen ? '' : ' open'}><summary>${ic('spark')} ¿Para qué sirve?</summary>
+   <p>Subir el peso poco a poco antes de tu primera serie de verdad <b>prepara músculos y articulaciones</b>, te deja <b>ensayar la técnica</b> con el mismo movimiento y reduce el riesgo de lesión.</p>
+   <p>Las series de calentamiento <b>no deben cansarte</b>: cada vez más peso y menos repeticiones. Hacen falta sobre todo en el <b>primer ejercicio de cada músculo</b>; en los siguientes suele bastar con 1 serie ligera.</p>
+  </details>
+  <div class="grid2"><label class="f">Peso de tu serie (kg)<input class="in big" inputmode="decimal" data-f="wuKg" value="${esc(ins(o.st.kg))}" placeholder="60" autocomplete="off"></label><label class="f">Material<select class="in" data-f="wuEq">${[['bar', 'Barra'], ['db', 'Mancuernas'], ['maq', 'Máquina o polea']].map(([v, l]) => `<option value="${v}"${o.st.eq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+  ${o.st.eq === 'bar' ? `<label class="f">Barra<select class="in" data-f="wuBar">${[20, 15, 10].map(v => `<option value="${v}"${+o.st.bar === v ? ' selected' : ''}>${v} kg</option>`).join('')}</select></label>` : ''}
+  <div id="wuOut">${wuOut(o.st)}</div>`,
+    f: o.st.onAdd ? '<button class="btn pri" data-a="wuAdd">Añadir al entreno</button>' : ''})});
+}
+FI.wuKg = (t, ev, o) => { o.st.kg = t.value; const x = $('#wuOut', o.el); if (x) x.innerHTML = wuOut(o.st); };
+FC.wuEq = (t, ev, o) => { o.st.eq = t.value; renderSheet(o); };
+FC.wuBar = (t, ev, o) => { o.st.bar = +t.value; const x = $('#wuOut', o.el); if (x) x.innerHTML = wuOut(o.st); };
+A.wuAdd = (t, ev, o) => {
+  const plan = wuPlan(num(o.st.kg), o.st.eq, +o.st.bar || 20);
+  if (!plan.length) { toast('Con ese peso no hacen falta series de calentamiento'); return; }
+  o.st.onAdd(plan, num(o.st.kg)); closeSheet(o); toast(`${plan.length} ${plan.length === 1 ? 'serie' : 'series'} de calentamiento añadidas`);
+};
+A.wuCalc = () => wuSheet('');
+
+
+/* ===== pasos automáticos con la app de Android "Novalift Pasos" (Salud conectada) ===== */
+const HC = {at: '', st: '', last: 0, busy: false};
+const HC_PKG = 'com.novalift.pasos';
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const hcOn = () => !!(S.set.hc && S.set.hc.code);
+function hcRepo(){
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i), seg = location.pathname.split('/').filter(Boolean)[0];
+  return m && seg ? [m[1], seg] : ['jorgesierrilla-cmd', 'Novalift'];
+}
+const hcApk = () => { const [u, r] = hcRepo(); return `https://github.com/${u}/${r}/releases/latest/download/novalift-pasos.apk`; };
+const hcDoc = code => `https://firestore.googleapis.com/v1/projects/${FB_CFG.projectId}/databases/(default)/documents/pasos/${code}?key=${FB_CFG.apiKey}`;
+function hcCode(){
+  if (!hcOn()) {
+    const b = new Uint8Array(24); crypto.getRandomValues(b);
+    const code = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    S.set.hc = {code, at: new Date().toISOString()}; touchS();
+  }
+  return S.set.hc.code;
+}
+const hcIntent = code => `intent://pair?c=${code}#Intent;scheme=novalift;package=${HC_PKG};S.browser_fallback_url=${encodeURIComponent(hcApk())};end`;
+function hcAgo(){
+  if (HC.st === 'wait' || (!HC.at && hcOn())) return 'esperando los primeros datos';
+  const t = Date.parse(HC.at); if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 2 ? 'actualizado ahora' : m < 60 ? `actualizado hace ${m} min` : m < 48 * 60 ? `actualizado hace ${Math.round(m / 60)} h` : `actualizado hace ${Math.round(m / 1440)} días`;
+}
+async function hcPull(force){
+  if (!hcOn() || HC.busy || !navigator.onLine) return;
+  if (!force && Date.now() - HC.last < 3 * 60e3) return;
+  HC.busy = true; HC.last = Date.now();
+  try {
+    const r = await fetch(hcDoc(S.set.hc.code), {cache: 'no-store'});
+    if (r.status === 404) { HC.st = 'wait'; HC.at = ''; return; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json(), fl = j.fields || {}, d = ((fl.d || {}).mapValue || {}).fields || {};
+    HC.at = (fl.at && fl.at.stringValue) || ''; HC.st = 'ok';
+    const today = ds(), min = addD(today, -40); let ch = 0;
+    for (const [k, v] of Object.entries(d)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < min || k > today) continue;
+      const n = Math.max(0, Math.min(150000, Math.round(+(v.integerValue || v.doubleValue || 0))));
+      if (!n || (D[k] && +D[k].sa === n)) continue;
+      const day = ensureDay(k); day.sa = n; saveD(day); ch++;
+    }
+    if (ch) render();
+  } catch (e) {
+    HC.st = 'err';
+  } finally {
+    HC.busy = false;
+    SH.filter(x => x.kind === 'hc' || x.kind === 'steps').forEach(s => renderSheet(s));
+  }
+}
+async function hcForget(){
+  if (!hcOn()) return;
+  try { await fetch(hcDoc(S.set.hc.code), {method: 'DELETE'}); } catch (e) { /* sin conexión: se queda huérfano, sin datos personales */ }
+}
+function hcBox(d){
+  if (hcOn()) {
+    const a = D[d] && +D[d].sa;
+    return `<div class="hcbox on">${ic('walk')}<span><b>Pasos automáticos</b><small>${a ? n0(a) + ' desde Salud conectada · ' : ''}${esc(hcAgo())}</small></span><button class="link" data-a="hcOpen">Ajustes</button></div>`;
+  }
+  if (!IS_ANDROID) return '';
+  return `<button class="hcbox" data-a="hcOpen">${ic('walk')}<span><b>¿Quieres que se apunten solos?</b><small>Conecta Salud conectada con la app Novalift Pasos</small></span></button>`;
+}
+function hcSheet(){
+  openSheet({kind: 'hc', st: {}, render: () => {
+    if (!IS_ANDROID) return {h: `<h2>Pasos automáticos</h2>${xBtn}`, b: `<p>Los pasos automáticos funcionan con <b>Novalift Pasos</b>, una pequeña app que solo existe para <b>Android</b>: lee los pasos que cuenta el móvil en Salud conectada.</p><p class="note">En iPhone, apunta los pasos a mano mirando la app Salud.</p>`};
+    const on = hcOn();
+    const state = !on ? '' : HC.st === 'ok' ? `<p class="hcst ok">${ic('walk')} Conectada · ${esc(hcAgo())}</p>`
+      : HC.st === 'err' ? '<p class="hcst err">No he podido comprobar la conexión. Revisa que tengas internet.</p>'
+      : '<p class="hcst wait"><span class="spin"></span> Esperando los primeros datos de Novalift Pasos…</p>';
+    return {h: `<h2>Pasos automáticos</h2>${xBtn}`, b: `
+      <p>Tu móvil ya cuenta los pasos y los guarda en <b>Salud conectada</b>. La app <b>Novalift Pasos</b> los lee y los manda aquí solos, más o menos cada hora, sin que tengas que abrirla.</p>
+      ${state}
+      ${on && HC.st === 'ok' ? '<details class="explain"><summary>Cómo instalarla en otro móvil</summary>' : ''}<ol class="hcsteps">
+        <li><b>Instala Novalift Pasos</b><span>Al abrir el archivo, Android te pedirá permiso para instalar apps de fuera de Play Store: acéptalo solo para esta.</span><a class="btn sec" href="${hcApk()}" rel="noopener">${ic('down')} Descargar la app</a></li>
+        <li><b>Conéctala con tu Novalift</b><span>Se abrirá Novalift Pasos ya enlazada contigo.</span><a class="btn pri" href="#" data-hc="1">${on ? 'Volver a conectar' : 'Conectar'}</a></li>
+        <li><b>Da permiso</b><span>En Novalift Pasos pulsa «Dar permiso» y deja que lea tus pasos, también en segundo plano.</span></li>
+      </ol>${on && HC.st === 'ok' ? '</details>' : ''}
+      <p class="note">Solo se leen los pasos. Se guardan en tu Firebase con un código aleatorio que solo conocen tu cuenta y esa app. Si apuntas una cifra a mano, se queda la más alta.</p>
+      ${on ? '<button class="btn ghost danger" data-a="hcOff">Desconectar</button>' : ''}`};
+  }});
+  hcPull(true);
+}
+/* el enlace lleva el código: se genera justo al pulsar, no antes */
+document.addEventListener('click', ev => {
+  const a = ev.target.closest && ev.target.closest('a[data-hc]'); if (!a) return;
+  a.href = hcIntent(hcCode());
+  HC.st = HC.st || 'wait'; setTimeout(() => hcPull(true), 4000);
+}, true);
+A.hcOpen = () => hcSheet();
+A.hcOff = async (t, ev, o) => {
+  if (!await ask({t: '¿Desconectar los pasos automáticos?', m: 'Los pasos ya apuntados se quedan. Después, desinstala Novalift Pasos del móvil.', ok: 'Desconectar', danger: true})) return;
+  await hcForget(); delete S.set.hc; HC.st = ''; HC.at = ''; touchS(); closeSheet(o); render(); toast('Pasos automáticos desconectados');
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) hcPull(); });
+setInterval(() => { if (!document.hidden) hcPull(); }, 10 * 60e3);
+setTimeout(() => hcPull(true), 2500);
+SECTIONS.push({t: 'Pasos automáticos (Salud conectada)', k: 'pasos automaticos salud conectada health connect android novalift pasos', ic: 'walk', fn: () => hcSheet()});
+
 
 const hot = window.claude && window.claude.hot;
 if (hot && typeof hot.ready === 'function') hot.ready(start); else start(hot && hot.data ? hot.data : {});

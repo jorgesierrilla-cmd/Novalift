@@ -1,0 +1,37 @@
+name: App Novalift Pasos
+
+on:
+  push:
+    paths:
+      - 'pasos/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Compilar la app
+        working-directory: pasos
+        run: gradle assembleRelease --no-daemon --stacktrace -PvCode=${{ github.run_number }}
+      - name: Preparar el archivo
+        run: cp pasos/app/build/outputs/apk/release/app-release.apk novalift-pasos.apk
+      - name: Publicar para descargar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pasos-${{ github.run_number }}
+          name: Novalift Pasos ${{ github.run_number }}
+          body: Descarga novalift-pasos.apk desde el móvil y ábrelo para instalarla.
+          files: novalift-pasos.apk
+          make_latest: true
