@@ -1,62 +1,30 @@
-NOVALIFT · versión 3 (antes Diary Nova Gym)
+NOVALIFT · versión 5
 
 QUÉ HAY DE NUEVO
-- Nombre nuevo, Novalift, con su logo (diario, flecha de progreso y disco de gimnasio) y su animación al abrir la app.
-- Al entrar en tu cuenta, la app te pide tu perfil: peso y estatura (en kg y cm o en lb, ft e in), sexo, edad,
-  actividad y objetivo. Se cambia cuando quieras en Ajustes > Tu perfil, también las unidades.
-- Calorías y macros al estilo de la calculadora de FitGeneration: metabolismo basal (Mifflin-St Jeor, o Tinsley si
-  pones tu % de grasa) x actividad, más un superávit (+10 a +25 %) o un déficit (-10 a -40 %) según tu objetivo.
-  Proteína y grasas por kilo de peso; el resto, hidratos. Se recalculan solos cada vez que apuntas tu peso.
-- Avisos de creatina, agua y proteína a la hora que elijas (Ajustes > Avisos). Se pueden desactivar.
-- Pasos en Nutrición, con metas diaria, semanal y mensual.
-- Ajustes ordenado por apartados, con accesos rápidos arriba.
+- Calentamiento antes de cada rutina
+  Al pulsar «Empezar» en una rutina sale un calentamiento de unos 4 o 5 minutos pensado para lo que vas
+  a entrenar ese día: primero activas el cuerpo y luego mueves esos músculos. Cada ejercicio lleva su
+  animación, un temporizador con aviso sonoro al cambiar, y botones de Pausa, Siguiente y Terminar.
+  Al acabar te propone las series de aproximación de tu primer ejercicio.
+  Se puede quitar en Ajustes > Entreno > «Calentamiento antes de cada rutina».
+- Rangos de fuerza (Progreso, arriba del todo)
+  Cada grupo muscular tiene un rango como en un videojuego: Hierro, Bronce, Plata, Oro, Platino, Diamante
+  y Élite, con niveles III, II y I. Sale de comparar tu 1RM estimado de los últimos 6 meses con las tablas
+  de fuerza de StrengthLevel para tu peso y tu sexo. Toca un grupo para ver qué necesitas para subir.
+  Al terminar un entreno, si subes de rango, te lo celebra.
+- Animación propia en cada ejercicio
+  En la ficha de cada ejercicio hay una animación hecha para él: el maniquí con la máquina, la polea o el
+  peso, los músculos que trabajan en su color, el ritmo (sube en 1 s, baja en 2 s) y los errores más
+  comunes. Toca la animación para pausarla. El enlace a YouTube sigue ahí, como «Más vídeos».
 
-1) ACTUALIZAR LA APP EN GITHUB
-   a. Descomprime este zip en el ordenador.
-   b. En tu repositorio: Add file > Upload files. Arrastra TODO lo que hay dentro de la carpeta
-      (archivos sueltos y las carpetas icons, avisos y .github). Pulsa Commit changes.
-   c. Comprueba que en el repositorio aparece la carpeta .github. Si no aparece, mira el paso 3e.
-
-2) FIREBASE: REGLAS NUEVAS (obligatorio para los avisos)
-   Firestore Database > Reglas > borra todo, pega esto y pulsa Publicar:
-
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    match /push/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-
-3) AVISOS CON LA APP CERRADA (opcional; con la app abierta funcionan sin hacer esto)
-   a. Firebase > rueda dentada > Configuración del proyecto > Cloud Messaging > Configuración web >
-      Certificados push web > Generar par de claves. Copia la clave que aparece.
-   b. GitHub > abre config.js > pulsa el lápiz > pega la clave entre las comillas de  vapid: ''  > Commit changes.
-   c. Firebase > rueda dentada > Configuración del proyecto > Cuentas de servicio > Generar nueva clave privada.
-      Se descarga un archivo .json. Es una contraseña: no se lo pases a nadie ni lo subas al repositorio.
-   d. GitHub > Settings > Secrets and variables > Actions > New repository secret.
-      Name: FIREBASE_SA    Secret: pega TODO el contenido del .json    > Add secret.
-   e. Si la carpeta .github no se subió: Add file > Create new file, escribe como nombre
-      .github/workflows/avisos.yml  y pega dentro el contenido de avisos/avisos.yml. Commit changes.
-   f. GitHub > Actions > «Avisos de Novalift» > Run workflow, para probarlo. Después se ejecuta solo
-      cada 15 minutos (GitHub a veces lo retrasa unos minutos).
-   g. En la app: Ajustes > Avisos > activa Recordatorios y acepta el permiso. Debe poner
-      «te llegan aunque la app esté cerrada».
-
-PASOS
-Una app web no puede leer el sensor de pasos del móvil, así que no se cuentan solos: apunta el total que marca
-la app de salud de tu móvil (Google Fit, Samsung Health, StepsApp...).
-
-NOMBRE EN GOOGLE Y EN GITHUB (opcional)
-- Para que al entrar con Google salga «Novalift»: Firebase > rueda dentada > Configuración del proyecto >
-  Nombre público > Novalift. El identificador del proyecto (diary-nova-gym) no se puede cambiar ni hace falta.
-- El repositorio puede seguir llamándose Diary-Nova-Gym: la app se ve como Novalift igualmente. Si lo renombras
-  (Settings > Repository name > Novalift), la dirección pasa a ser .../Novalift/ y la antigua deja de funcionar:
-  tendrías que volver a instalar la app desde la dirección nueva. Tus datos están en tu cuenta, no se pierden.
+CÓMO ACTUALIZAR (solo un paso)
+En el repositorio de GitHub: Add file > Upload files. Arrastra los 4 archivos de esta carpeta
+(app.js, index.html, sw.js y LEEME.txt). Commit changes.
+- config.js no viene a propósito: el tuyo lleva tu clave de avisos.
+- No hace falta tocar Firebase, ni las reglas, ni la app Novalift Pasos: no cambian.
+- En el móvil, la app se actualiza sola al abrirla con internet. Si no ves lo nuevo, ciérrala del todo y
+  vuelve a abrirla (a veces hacen falta dos veces).
 
 TUS DATOS
 Con tu cuenta se guardan solos. Sin cuenta, haz de vez en cuando Ajustes > Exportar copia.
+Para que los rangos salgan bien, apunta tu peso corporal y revisa en Ajustes > Tu perfil que el sexo es el tuyo.
