@@ -4348,7 +4348,7 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     const sq = {x: 100, y: 160, t: -30, hd: 20, l1: {k: [118, 183], b: 1, ft: 8}, a1: {h: Wfl, b: -1}};
     const pl = (() => { const p = plk([42, 180], 134); return {...p, l1: {k: [42, 180], b: 1, ft: 70}, a1: {h: [shP(p)[0], 184], b: -1}}; })();
     const jump = {x: 116, y: 96, t: -90, hd: -4, l1: {k: [118, 167], b: 1, ft: 66}, a1: {h: [121, 1], b: -1}};
-    return {v: 'S', k: [stand, sq, pl, pl, sq, jump], d: [420, 300, 450, 300, 360, 500], hi: ['th', 'tu'], cap: 'Abajo, pies atrás, pies dentro y salta'};
+    return {v: 'S', k: [stand, sq, pl, pl, sq, jump], d: MB.on ? [650, 260, 560, 220, 560, 700] : [420, 300, 450, 300, 360, 500], hi: ['th', 'tu'], cap: 'Abajo, pies atrás, pies dentro y salta'};
   };
   P.rope = () => {
     const mk = (a, dy) => ({x: 120, y: 111 - dy, ra: a, ar: {h: [148, 116 - dy], b: 1}, lr: {ab: 3, fw: 0, eab: 2, efw: dy > 3 ? 40 : 0}});
@@ -4429,10 +4429,19 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     if (a && b && typeof a === 'object' && typeof b === 'object') { const o = {}; for (const k in a) o[k] = k in b ? lerp(a[k], b[k], t) : a[k]; for (const k in b) if (!(k in a)) o[k] = b[k]; return o; }
     return t < 0.5 ? a : b;
   }
+  /* curva suave entre varias posturas (Catmull-Rom): el movimiento no se para en cada postura intermedia */
+  function mix4(a, b, c, e, t){
+    const n = x => typeof x === 'number';
+    if (n(a) && n(b) && n(c) && n(e)) { const t2 = t * t, t3 = t2 * t; return 0.5 * ((-t3 + 2 * t2 - t) * a + (3 * t3 - 5 * t2 + 2) * b + (-3 * t3 + 4 * t2 + t) * c + (t3 - t2) * e); }
+    if ([a, b, c, e].every(Array.isArray) && a.length === b.length && b.length === c.length && c.length === e.length) return b.map((_, i) => mix4(a[i], b[i], c[i], e[i], t));
+    if ([a, b, c, e].every(x => x && typeof x === 'object' && !Array.isArray(x))) { const o = {}; for (const k of new Set([...Object.keys(b), ...Object.keys(c)])) o[k] = k in a && k in b && k in c && k in e ? mix4(a[k], b[k], c[k], e[k], t) : lerp(b[k] ?? c[k], c[k] ?? b[k], t); return o; }
+    return lerp(b, c, t);
+  }
   function poseAt(d, ms){
     let x = ((ms % d.T) + d.T) % d.T;
     for (let i = 0; i < d.k.length; i++) {
       const di = d.d[i];
+      if (MB.on && !d.e && d.k.length > 4 && (x < di || i === d.k.length - 1)) { const n = d.k.length, K = j => d.k[(j + n) % n]; return mix4(K(i - 1), K(i), K(i + 1), K(i + 2), di ? clamp(x / di, 0, 1) : 1); }
       if (x < di || i === d.k.length - 1) return lerp(d.k[i], d.k[(i + 1) % d.k.length], (ease[d.e] || (MB.on && d.k.length <= 4 ? ease.mj : ease.sine))(di ? clamp(x / di, 0, 1) : 1));
       x -= di;
     }
@@ -4462,6 +4471,14 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     }).catch(() => { VURL.delete(id); });
   }
   const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* un ejercicio propio usa el vídeo del ejercicio parecido si se ilumina igual (mismos músculos y etiqueta) */
+  const vidKey = (id, d, o) => {
+    if (ANV.has(id)) return id;
+    const k = keyOf(id); if (!k || k === id || !ANV.has(k) || o.hi) return null;
+    const a = marbleMus(id, d), b = marbleMus(k, anDef(k)), pm = x => [...x.mu].filter(([, t]) => t === 'p').map(([m]) => m).sort().join();
+    return a.label === b.label && a.back === b.back && pm(a) === pm(b) ? k : null;
+  };
+  let vk;
   anSVG = (id, o = {}) => {
     const d = anDef(id); if (!d) return '';
     const y = styleFor(id, d, o);
@@ -4469,7 +4486,7 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     const tr = d.rot ? ` transform="rotate(${d.rot} 120 98)"` : d.sc ? ` transform="translate(120 ${GY}) scale(${d.sc}) translate(-120 -${GY})"` : '', vb = d.vb;
     const g = `<line x1="${f1(vb[0] + vb[2] * 0.04)}" y1="${GY + 1.5}" x2="${f1(vb[0] + vb[2] * 0.96)}" y2="${GY + 1.5}" stroke="#2d323a" stroke-width="2.5" stroke-linecap="round"/>`;
     const mb = MB.on ? marbleDefs(y.u) + marbleBg(y.u, vb) : '', lab = MB.on && y.label && !o.nolab ? marbleLab(y.label, vb, y.u) : '';
-    return `<svg class="anim${MB.on ? ' marble' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="${vb.join(' ')}"${o.still ? '' : ` data-an="${esc(id)}"`}${MB.on ? ` data-u="${y.u}"` : ''} data-c="${esc(y.c)}"${o.hi ? ` data-hi="${o.hi.join(' ')}"` : ''} role="img" aria-label="${esc(o.label || 'Animación del ejercicio')}"><g class="an-st">${mb}${d.rot || MB.on ? '' : g}<g${tr}>${d.st || ''}</g></g><g class="an-dy"${tr}>${frameSVG(d, y, o.at || 0)}</g>${lab}</svg>` + (MB.on && !o.still && ANV.has(id) ? `<video class="anv" data-v="${esc(id)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : '');
+    return `<svg class="anim${MB.on ? ' marble' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="${vb.join(' ')}"${o.still ? '' : ` data-an="${esc(id)}"`}${MB.on ? ` data-u="${y.u}"` : ''} data-c="${esc(y.c)}"${o.hi ? ` data-hi="${o.hi.join(' ')}"` : ''} role="img" aria-label="${esc(o.label || 'Animación del ejercicio')}"><g class="an-st">${mb}${d.rot || MB.on ? '' : g}<g${tr}>${d.st || ''}</g></g><g class="an-dy"${tr}>${frameSVG(d, y, o.at || 0)}</g>${lab}</svg>` + (MB.on && !o.still && (vk = vidKey(id, d, o)) ? `<video class="anv" data-v="${esc(vk)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : '');
   };
   function loop(now){
     RAF = 0;
