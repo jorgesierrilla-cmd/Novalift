@@ -1,30 +1,36 @@
-NOVALIFT · versión 5
+NOVALIFT · versión 6
 
-QUÉ HAY DE NUEVO
-- Calentamiento antes de cada rutina
-  Al pulsar «Empezar» en una rutina sale un calentamiento de unos 4 o 5 minutos pensado para lo que vas
-  a entrenar ese día: primero activas el cuerpo y luego mueves esos músculos. Cada ejercicio lleva su
-  animación, un temporizador con aviso sonoro al cambiar, y botones de Pausa, Siguiente y Terminar.
-  Al acabar te propone las series de aproximación de tu primer ejercicio.
-  Se puede quitar en Ajustes > Entreno > «Calentamiento antes de cada rutina».
-- Rangos de fuerza (Progreso, arriba del todo)
-  Cada grupo muscular tiene un rango como en un videojuego: Hierro, Bronce, Plata, Oro, Platino, Diamante
-  y Élite, con niveles III, II y I. Sale de comparar tu 1RM estimado de los últimos 6 meses con las tablas
-  de fuerza de StrengthLevel para tu peso y tu sexo. Toca un grupo para ver qué necesitas para subir.
-  Al terminar un entreno, si subes de rango, te lo celebra.
-- Animación propia en cada ejercicio
-  En la ficha de cada ejercicio hay una animación hecha para él: el maniquí con la máquina, la polea o el
-  peso, los músculos que trabajan en su color, el ritmo (sube en 1 s, baja en 2 s) y los errores más
-  comunes. Toca la animación para pausarla. El enlace a YouTube sigue ahí, como «Más vídeos».
+QUÉ HAY DE NUEVO: MODO CALISTENIA
+- ¿Cómo entrenas? Gimnasio, Calistenia o Las dos
+  Al entrar por primera vez la app lo pregunta, y se cambia cuando quieras en Ajustes > Entreno >
+  «Cómo entrenas». No borra nada. Tu cuenta sigue en «Gimnasio», así que no notarás cambios salvo
+  el temporizador de intervalos.
+- Con «Calistenia», la pestaña Máquinas pasa a ser «Ejercicios»: 50 ejercicios de calistenia (flexiones
+  de todo tipo, dominadas, australianas, fondos, pino, front lever, plancha, muscle-up, L-sit, pistol,
+  nórdicos…), ordenados de más fácil a más difícil. Cada uno lleva su animación, cómo se hace y los
+  errores comunes. Hay un grupo «Habilidades» y se pueden crear ejercicios propios.
+- Rutinas de serie: las dos de tu amigo tal cual (pecho, hombro y tríceps; espalda y bíceps; todo
+  4 series al fallo), que se alternan solas, y una de pierna y abdomen.
+- Columna «Extra»: al fallar, se sigue con la versión fácil (rodillas apoyadas, goma o negativas) y esas
+  repeticiones se apuntan en Extra, en la misma serie: «12 (+6)». La app avisa cuando superas la última
+  vez y marca récords también en peso corporal y en aguantes.
+- Rangos de calistenia: flexiones, dominadas, dominadas supinas, fondos y sentadillas con las tablas de
+  repeticiones de StrengthLevel, y un rango de Habilidades con una escala orientativa.
+- Calentamiento con muñecas y escápulas los días de calistenia.
+- Temporizador de intervalos (Entreno > Herramientas): isométricos, EMOM y Tabata, con pitidos.
 
 CÓMO ACTUALIZAR (solo un paso)
-En el repositorio de GitHub: Add file > Upload files. Arrastra los 4 archivos de esta carpeta
-(app.js, index.html, sw.js y LEEME.txt). Commit changes.
+En el repositorio de GitHub: Add file > Upload files. Arrastra los 5 archivos de esta carpeta
+(app.js, data.js, index.html, sw.js y LEEME.txt). Commit changes.
+- Esta vez también va data.js, porque lleva los ejercicios y las rutinas nuevas.
 - config.js no viene a propósito: el tuyo lleva tu clave de avisos.
 - No hace falta tocar Firebase, ni las reglas, ni la app Novalift Pasos: no cambian.
 - En el móvil, la app se actualiza sola al abrirla con internet. Si no ves lo nuevo, ciérrala del todo y
   vuelve a abrirla (a veces hacen falta dos veces).
 
+PARA TU AMIGO
+Que abra el enlace de siempre en Chrome, la instale (menú > Instalar aplicación), cree su cuenta y
+elija «Calistenia». Cada cuenta ve solo sus datos.
+
 TUS DATOS
 Con tu cuenta se guardan solos. Sin cuenta, haz de vez en cuando Ajustes > Exportar copia.
-Para que los rangos salgan bien, apunta tu peso corporal y revisa en Ajustes > Tu perfil que el sexo es el tuyo.

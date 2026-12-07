@@ -78,7 +78,8 @@ const ic = (k, f) => `<svg class="ic${f ? ' f' : ''}" viewBox="0 0 24 24" aria-h
 const GROUPS = G.groups, GN = Object.fromEntries(GROUPS), EQ = G.eq;
 const gOrder = Object.fromEntries(GROUPS.map(([g], i) => [g, i]));
 const spl = s => String(s || '').split(' ').filter(Boolean);
-const LIB = G.ex.map(([id, n, g, eq, t, inc, p, s, kw]) => ({id, n, g, eq, t, inc, p: spl(p), s: spl(s), kw: kw || ''}));
+/* m: dónde se hace (g gimnasio, c calistenia); sk: habilidad de calistenia */
+const LIB = G.ex.map(([id, n, g, eq, t, inc, p, s, kw, m]) => ({id, n, g, eq, t, inc, p: spl(p), s: spl(s), kw: kw || '', m: String(m || 'g').replace('s', ''), sk: String(m || '').includes('s') ? 1 : 0}));
 const LIBM = Object.fromEntries(LIB.map(e => [e.id, e]));
 const TIPS = G.tips || {};
 /* colores por grupo muscular (pensados para fondo oscuro) */
@@ -89,7 +90,7 @@ const FRONT_M = new Set(['pec', 'delt', 'bic', 'abs', 'obl', 'quad', 'add']);
 const BACK_M = new Set(['trap', 'deltp', 'tri', 'lat', 'mid', 'lumb', 'glu', 'ham', 'calf']);
 const LOWER_G = new Set(['cuad', 'isq', 'gemelo']);
 const TYPES = {w: 'Peso × repeticiones', bw: 'Peso corporal (+ lastre)', as: 'Asistido (− kg de ayuda)', t: 'Tiempo', c: 'Cardio (minutos y km)'};
-const COLS = {w: [['kg', 'kg'], ['r', 'Reps']], bw: [['kg', '+kg'], ['r', 'Reps']], as: [['kg', '−kg'], ['r', 'Reps']], t: [['s', 'Seg']], c: [['min', 'Min'], ['km', 'Km']]};
+const COLS = {w: [['kg', 'kg'], ['r', 'Reps']], bw: [['kg', '+kg'], ['r', 'Reps'], ['rx', 'Extra']], as: [['kg', '−kg'], ['r', 'Reps']], t: [['s', 'Seg']], c: [['min', 'Min'], ['km', 'Km']]};
 const REQ = {w: 'r', bw: 'r', as: 'r', t: 's', c: 'min'};
 const STYPES = [['n', 'Normal'], ['w', 'Calentamiento'], ['d', 'Drop set'], ['f', 'Al fallo']];
 const MEALS = [['des', 'Desayuno'], ['com', 'Comida'], ['mer', 'Merienda'], ['cen', 'Cena'], ['otr', 'Otros']];
@@ -111,7 +112,7 @@ function mkFood(a){
 }
 const FOODS = G.foods.map(mkFood);
 const FOODM = Object.fromEntries(FOODS.map(f => [f.id, f]));
-const VSTART = G.starters.map((r, i) => ({id: r.id || 'st' + i, n: r.n, plan: r.plan ? 1 : 0, ex: r.ex.map(([id, sets, reps, rest]) => ({id, sets, reps, rest}))}));
+const VSTART = G.starters.map((r, i) => ({id: r.id || 'st' + i, n: r.n, plan: r.plan ? 1 : 0, ...(r.m ? {m: r.m} : {}), ex: r.ex.map(([id, sets, reps, rest]) => ({id, sets, reps, rest}))}));
 
 /* ===== estado ===== */
 const DEF = () => ({v: 2, u: 0, wiped: 0,
@@ -289,7 +290,8 @@ const exName = id => (S.exm[id] && S.exm[id].nm) || (exGet(id) || {}).n || 'Ejer
 const exType = id => (exGet(id) || {}).t || 'w';
 const exInc = id => (S.exm[id] && S.exm[id].inc) || (exGet(id) || {}).inc || 2.5;
 const exRest = id => { const m = S.exm[id]; if (m && m.rest != null) return m.rest; return exType(id) === 'c' ? 0 : S.set.rest; };
-const allEx = () => [...LIB, ...S.cex.filter(e => !e.gone)];
+/* lo que se ve en las listas según el modo (gimnasio, calistenia o los dos); para buscar por id usa exGet */
+const allEx = () => [...LIB, ...S.cex.filter(e => !e.gone)].filter(exVis);
 const exm = id => S.exm[id] || (S.exm[id] = {});
 const routines = () => S.rout === null ? VSTART : S.rout;
 const starterRoutines = () => clone(VSTART);
@@ -337,7 +339,7 @@ function fmtSet(s, t){
   if (t === 't') return Number.isFinite(num(s.s)) ? `${n0(num(s.s))} s` : '—';
   if (t === 'c') { const a = []; if (Number.isFinite(num(s.min))) a.push(`${n1(num(s.min))} min`); if (Number.isFinite(num(s.km))) a.push(`${n2(num(s.km))} km`); return a.join(' · ') || '—'; }
   const rr = Number.isFinite(r) ? n0(r) : '?';
-  if (t === 'bw') return kg > 0 ? `+${n1(kg)} × ${rr}` : `× ${rr}`;
+  if (t === 'bw') { const rx = num(s.rx); return (kg > 0 ? `+${n1(kg)} × ${rr}` : `× ${rr}`) + (rx > 0 ? ` (+${n0(rx)})` : ''); }
   if (t === 'as') return kg > 0 ? `−${n1(kg)} × ${rr}` : `× ${rr}`;
   return Number.isFinite(kg) ? `${n1(kg)} × ${rr}` : `× ${rr}`;
 }
@@ -351,16 +353,16 @@ function validSet(s, t){ if (!(num(s[REQ[t]]) > 0)) return false; if (t === 'w' 
 function weekInfo(){
   const m = monday(), t = ds(), byDay = {}, days = [];
   for (const w of wlist()) { const k = ds(new Date(w.start)); (byDay[k] = byDay[k] || []).push(w); }
-  let count = 0, vol = 0;
+  let count = 0, vol = 0, reps = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(m); d.setDate(m.getDate() + i); const k = ds(d), ws = byDay[k] || [];
-    count += ws.length; vol += ws.reduce((a, w) => a + wVol(w), 0);
+    count += ws.length; vol += ws.reduce((a, w) => a + wVol(w), 0); reps += ws.reduce((a, w) => a + wReps(w), 0);
     days.push({l: DL1[d.getDay()], n: d.getDate(), has: ws.length > 0, today: k === t});
   }
   const wk = new Set(wlist().map(w => ds(monday(new Date(w.start)))));
   let streak = 0; const cur = new Date(m); if (!wk.has(ds(cur))) cur.setDate(cur.getDate() - 7);
   while (wk.has(ds(cur))) { streak++; cur.setDate(cur.getDate() - 7); }
-  return {days, count, vol, streak};
+  return {days, count, vol, reps, streak};
 }
 
 /* ===== alimentos: valoración propia ===== */
@@ -749,9 +751,9 @@ const GENTIPS = {
 const exTips = id => { const t = TIPS[id]; if (t) return t.split('|'); return GENTIPS[(exGet(id) || {}).eq] || []; };
 
 /* ===== rotación de rutinas ===== */
-const planList = () => routines().filter(r => r.plan);
+const planList = () => routinesV().filter(r => r.plan);
 function nextRoutine(){
-  const all = routines(), pl = planList();
+  const all = routinesV(), pl = planList();
   if (!pl.length) return all[0] || null;
   const ids = pl.map(r => r.id), last = wlist().find(w => w.rid && ids.includes(w.rid));
   return last ? pl[(ids.indexOf(last.rid) + 1) % pl.length] : pl[0];
@@ -776,6 +778,7 @@ function jumpTo(id){ setTimeout(() => { const el = document.getElementById(id); 
 let VIEW = 'entreno';
 const TITLES = {entreno: 'Entreno', maquinas: 'Máquinas', progreso: 'Progreso', nutricion: 'Nutrición', ajustes: 'Ajustes'};
 function render(){
+  modeApply();
   const fn = VIEWS[VIEW] || VIEWS.entreno;
   $('#ttl').textContent = TITLES[VIEW] || 'Entreno';
   $$('.tabs [data-v]').forEach(b => b.setAttribute('aria-current', b.dataset.v === VIEW ? 'page' : 'false'));
@@ -789,7 +792,7 @@ function go(v){
   if (location.hash.slice(1) !== v) { try { location.hash = v; } catch (e) { /* sin hash */ } }
 }
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== VIEW) { VIEW = h; render(); window.scrollTo(0, 0); } });
-const searchBar = () => `<button class="gsbar" data-a="gSearch">${ic('search')}<span>Busca ejercicios, máquinas, rutinas, alimentos…</span></button>`;
+const searchBar = () => `<button class="gsbar" data-a="gSearch">${ic('search')}<span>${modeOf() === 'c' ? 'Busca ejercicios, rutinas, alimentos…' : 'Busca ejercicios, máquinas, rutinas, alimentos…'}</span></button>`;
 const jump = items => `<nav class="jump" aria-label="Ir a una parte">${items.map(([id, l]) => `<button class="pill" data-a="jump" data-t="${id}">${l}</button>`).join('')}</nav>`;
 const sl = (t, right = '', id = '') => `<div class="sech"${id ? ` id="${id}"` : ''}><h2 class="sl">${t}</h2>${right}</div>`;
 
@@ -811,41 +814,43 @@ function routineCard(r, nx){
 function wCard(w){
   const pr = wPRs(w), st = routineStyle(w), gs = routineGroups(w);
   const lo = gs.some(g => LOWER_G.has(g)), up = gs.some(g => !LOWER_G.has(g) && g !== 'cardio');
-  return `<button class="wcard" data-a="wView" data-id="${esc(w.id)}"><span class="wmaps">${bodySvg(pickView(Object.keys(st)), st, lo && up ? 'full' : lo ? 'low' : 'up', 'sm')}</span><span class="wtx"><span class="wct"><b>${esc(w.n)}</b><span class="muted small">${esc(fdayTs(w.start))} · ${fdur((w.end || w.start) - w.start)}</span></span><span class="wcs"><span>${n0(wVol(w))} kg</span><span>${plural(wSets(w), 'serie')}</span>${pr ? `<span class="prb">${pr} PR</span>` : ''}</span><span class="muted small">${esc(w.ex.map(e => `${e.sets.length} × ${exName(e.id)}`).join(' · '))}</span></span></button>`;
+  return `<button class="wcard" data-a="wView" data-id="${esc(w.id)}"><span class="wmaps">${bodySvg(pickView(Object.keys(st)), st, lo && up ? 'full' : lo ? 'low' : 'up', 'sm')}</span><span class="wtx"><span class="wct"><b>${esc(w.n)}</b><span class="muted small">${esc(fdayTs(w.start))} · ${fdur((w.end || w.start) - w.start)}</span></span><span class="wcs"><span>${volLbl(w)}</span><span>${plural(wSets(w), 'serie')}</span>${pr ? `<span class="prb">${pr} PR</span>` : ''}</span><span class="muted small">${esc(w.ex.map(e => `${e.sets.length} × ${exName(e.id)}`).join(' · '))}</span></span></button>`;
 }
 function vEntreno(){
-  const wk = weekInfo(), Rt = routines(), last = wlist()[0], nx = nextRoutine();
+  const wk = weekInfo(), Rt = routinesV(), last = wlist()[0], nx = nextRoutine();
   let h = searchBar() + jump([['rutinas', 'Rutinas'], ['crono', 'Cronómetro'], ['herr', 'Herramientas'], ['ultimo', 'Último entreno']]);
   h += heroCard();
-  h += `<section class="card"><div class="cardh"><h2 class="sl">Esta semana</h2><span class="muted small">${wk.count ? `${plural(wk.count, 'entreno')} · ${n0(wk.vol)} kg` : 'Aún sin entrenos'}</span></div><div class="days">${wk.days.map(d => `<div class="day${d.has ? ' on' : ''}${d.today ? ' today' : ''}"><span class="dl">${d.l}</span><span class="dot">${d.has ? ic('check') : ''}</span><span class="dn">${d.n}</span></div>`).join('')}</div>${wk.streak > 1 ? `<p class="note" style="margin-top:8px">Llevas ${wk.streak} semanas seguidas entrenando.</p>` : ''}</section>`;
+  h += `<section class="card"><div class="cardh"><h2 class="sl">Esta semana</h2><span class="muted small">${wk.count ? `${plural(wk.count, 'entreno')} · ${wkVolTxt(wk)}` : 'Aún sin entrenos'}</span></div><div class="days">${wk.days.map(d => `<div class="day${d.has ? ' on' : ''}${d.today ? ' today' : ''}"><span class="dl">${d.l}</span><span class="dot">${d.has ? ic('check') : ''}</span><span class="dn">${d.n}</span></div>`).join('')}</div>${wk.streak > 1 ? `<p class="note" style="margin-top:8px">Llevas ${wk.streak} semanas seguidas entrenando.</p>` : ''}</section>`;
   h += sl('Rutinas', `<button class="btn sec sm" data-a="rNew">${ic('plus')} Nueva</button>`, 'rutinas');
   h += Rt.length ? `<div class="rlist">${Rt.map(r => routineCard(r, nx)).join('')}</div>` : '<p class="empty">No tienes rutinas. Crea una y empezarás con un toque, con tus series y descansos preparados.</p>';
   if (!LIVE.w) h += `<button class="btn sec wide" data-a="wStart">${ic('plus')} Empezar un entreno vacío</button>`;
   h += sl('Cronómetro de descanso', '', 'crono') + `<section class="card timer" id="plateCard">${plateCardInner()}</section>`;
-  h += sl('Herramientas', '', 'herr') + `<div class="tools"><button class="tool" data-a="plateCalc">${ic('disc')} Calculadora de discos</button><button class="tool" data-a="rmCalc">${ic('calc')} Calculadora de 1RM</button><button class="tool" data-a="rpeCalc">${ic('gauge')} RPE y RIR</button><button class="tool" data-a="wuCalc">${ic('fire')} Series de calentamiento</button></div>`;
+  h += sl('Herramientas', '', 'herr') + `<div class="tools">${toolBtns()}</div>`;
   h += sl('Último entreno', last ? '<a class="link" href="#progreso">Ver historial</a>' : '', 'ultimo') + (last ? wCard(last) : '<p class="empty">Aquí verás tu último entreno cuando termines el primero.</p>');
   return h;
 }
 
 const MQ = {q: '', g: 'all', hid: false};
 function gtile(g, l){
-  const n = allEx().filter(e => !S.hid.includes(e.id) && (g === 'all' || e.g === g)).length;
-  const art = g === 'all' ? `${bodySvg('F', allStyle())}${bodySvg('B', allStyle())}` : bodySvg(pickView(GMUS[g]), groupStyle(g), vbFor(g));
+  const n = allEx().filter(e => !S.hid.includes(e.id) && (g === 'all' || (g === 'hab' ? e.sk : e.g === g))).length;
+  if (!n && g !== 'all' && g !== MQ.g) return '';
+  const art = g === 'all' ? `${bodySvg('F', allStyle())}${bodySvg('B', allStyle())}` : g === 'hab' ? anSVG('klf', {still: 1, at: 1700, c: '#ffd60a', hi: ['tu', 'tl'], label: 'Habilidades'}) : bodySvg(pickView(GMUS[g]), groupStyle(g), vbFor(g));
   return `<button class="gtile" data-a="mqG" data-g="${g}" aria-pressed="${MQ.g === g}" style="--gc:${GCOL[g] || '#ffd60a'}"><span class="gm">${art}</span><b>${esc(l)}</b><small><em>${n}</em> ${n === 1 ? 'ejercicio' : 'ejercicios'}</small></button>`;
 }
 function vMaquinas(){
-  const nh = S.hid.length;
-  return `<div class="sbox big">${ic('search')}<input class="in" data-f="mqQ" placeholder="Buscar máquina o ejercicio" value="${esc(MQ.q)}" aria-label="Buscar máquina o ejercicio" autocomplete="off" enterkeyhint="search"></div>
-  <div class="gtiles">${[['all', 'Todas'], ...GROUPS].map(([g, l]) => gtile(g, l)).join('')}</div>
+  const nh = S.hid.length, c = modeOf() === 'c', ph = c ? 'Buscar ejercicio' : 'Buscar máquina o ejercicio';
+  return `<div class="sbox big">${ic('search')}<input class="in" data-f="mqQ" placeholder="${ph}" value="${esc(MQ.q)}" aria-label="${ph}" autocomplete="off" enterkeyhint="search"></div>
+  <div class="gtiles">${[['all', c ? 'Todos' : 'Todas'], ...GROUPS, ...(isCalM() ? [['hab', 'Habilidades']] : [])].map(([g, l]) => gtile(g, l)).join('')}</div>
   <div id="mqList">${mqList()}</div>
-  <div class="sech" style="flex-wrap:wrap"><button class="btn sec" data-a="exNew">${ic('plus')} Crear máquina o ejercicio</button>${nh || MQ.hid ? `<button class="link" data-a="mqHid">${MQ.hid ? 'Volver a la lista' : `Ver ocultas (${nh})`}</button>` : ''}</div>
-  <p class="note">Toca una máquina para apuntar su peso y los ajustes del asiento, ver la técnica y tu progreso. Si alguna no está en tu gimnasio, ocúltala desde su ficha.</p>`;
+  <div class="sech" style="flex-wrap:wrap"><button class="btn sec" data-a="exNew">${ic('plus')} ${c ? 'Crear ejercicio' : 'Crear máquina o ejercicio'}</button>${nh || MQ.hid ? `<button class="link" data-a="mqHid">${MQ.hid ? 'Volver a la lista' : `${c ? 'Ver ocultos' : 'Ver ocultas'} (${nh})`}</button>` : ''}</div>
+  <p class="note">${c ? 'Toca un ejercicio para ver cómo se hace, los errores comunes y tu progreso. Si alguno no lo haces, ocúltalo desde su ficha.' : isCalM() ? 'Toca un ejercicio o una máquina para ver la técnica y tu progreso; en las máquinas también apuntas su peso y los ajustes del asiento. Lo que no uses, ocúltalo desde su ficha.' : 'Toca una máquina para apuntar su peso y los ajustes del asiento, ver la técnica y tu progreso. Si alguna no está en tu gimnasio, ocúltala desde su ficha.'}</p>`;
 }
 function mqList(){
   const tk = toks(MQ.q);
-  const list = allEx().filter(e => (MQ.hid ? S.hid.includes(e.id) : !S.hid.includes(e.id)) && (MQ.g === 'all' || tk.length || e.g === MQ.g) && tk.every(t => norm(exName(e.id) + ' ' + e.n + ' ' + EQ[e.eq] + ' ' + GN[e.g] + ' ' + (e.kw || '')).includes(t)));
-  if (!list.length) return `<p class="empty">${MQ.hid ? 'No tienes máquinas ocultas.' : 'No hay nada con ese nombre. Puedes crearlo con el botón de abajo.'}</p>`;
-  list.sort((a, b) => gOrder[a.g] - gOrder[b.g] || exName(a.id).localeCompare(exName(b.id), 'es'));
+  const list = allEx().filter(e => (MQ.hid ? S.hid.includes(e.id) : !S.hid.includes(e.id)) && (MQ.g === 'all' || tk.length || (MQ.g === 'hab' ? e.sk : e.g === MQ.g)) && tk.every(t => norm(exName(e.id) + ' ' + e.n + ' ' + EQ[e.eq] + ' ' + GN[e.g] + ' ' + (e.kw || '')).includes(t)));
+  if (!list.length) return `<p class="empty">${MQ.hid ? (modeOf() === 'c' ? 'No tienes ejercicios ocultos.' : 'No tienes máquinas ocultas.') : 'No hay nada con ese nombre. Puedes crearlo con el botón de abajo.'}</p>`;
+  const po = modeOf() === 'c' ? id => { const i = CAL_ORD.indexOf(id); return i < 0 ? 1e4 : i; } : () => 0;
+  list.sort((a, b) => gOrder[a.g] - gOrder[b.g] || po(a.id) - po(b.id) || exName(a.id).localeCompare(exName(b.id), 'es'));
   let h = tk.length && MQ.g !== 'all' && !MQ.hid ? `<p class="note">${plural(list.length, 'resultado', 'resultados')} en todos los grupos</p>` : '', cur = null;
   for (const e of list) {
     if (e.g !== cur) { if (cur !== null) h += '</section>'; cur = e.g; h += `<section class="exgrp"><h2 class="sl"><span class="gdot" style="--gc:${GCOL[e.g]}"></span>${esc(GN[e.g] || 'Otros')}</h2>`; }
@@ -857,7 +862,9 @@ function exRow(e){
   const m = S.exm[e.id] || {}, t = e.t, last = exSessions(e.id)[0];
   const sub = [EQ[e.eq]]; if (last) sub.push('última vez ' + daysAgo(last.w.start));
   let right;
-  if (t === 'w' || t === 'bw' || t === 'as') right = m.cur != null ? `<span class="kg">${t === 'as' ? '−' : t === 'bw' && m.cur > 0 ? '+' : ''}${n1(m.cur)}<small>kg</small></span>` : '<span class="kg none">—</span>';
+  const br = t === 'bw' && !(m.cur > 0) && isCalM() && last ? bestOf(e.id).r : 0;
+  if (br > 0) right = `<span class="kg">${n0(br)}<small>reps</small></span>`;
+  else if (t === 'w' || t === 'bw' || t === 'as') right = m.cur != null ? `<span class="kg">${t === 'as' ? '−' : t === 'bw' && m.cur > 0 ? '+' : ''}${n1(m.cur)}<small>kg</small></span>` : '<span class="kg none">—</span>';
   else right = last ? `<span class="kg" style="font-size:18px">${esc(fmtSet(last.e.sets[0], t))}</span>` : '<span class="kg none">—</span>';
   return `<button class="exrow" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small>${esc(sub.join(' · '))}</small></span>${right}</button>`;
 }
@@ -869,7 +876,7 @@ function vProgreso(){
   const rk = typeof rkSection === 'function';
   let h = searchBar() + jump([...(rk ? [['rangos', 'Rangos']] : []), ['bwc', 'Peso corporal'], ['mus', 'Músculos'], ['recs', 'Marcas'], ['hist', 'Historial']]);
   if (rk) h += rkSection();
-  h += `<div class="tiles"><div class="tile"><b>${d30.length}</b><span>entrenos en 30 días</span></div><div class="tile"><b>${n0(wk.vol)}</b><span>kg movidos esta semana</span></div><div class="tile"><b>${wk.streak}</b><span>semanas seguidas</span></div><div class="tile"><b>${lb ? n1(wTo(lb.kg)) : '—'}</b><span>${wU()} de peso corporal</span></div></div>`;
+  h += `<div class="tiles"><div class="tile"><b>${d30.length}</b><span>entrenos en 30 días</span></div>${wkVolTile(wk)}<div class="tile"><b>${wk.streak}</b><span>semanas seguidas</span></div><div class="tile"><b>${lb ? n1(wTo(lb.kg)) : '—'}</b><span>${wU()} de peso corporal</span></div></div>`;
   const m = monday(), weeks = [];
   for (let i = 11; i >= 0; i--) { const s = new Date(m); s.setDate(m.getDate() - 7 * i); const e = new Date(s); e.setDate(s.getDate() + 7); weeks.push({s, c: ws.filter(w => w.start >= s.getTime() && w.start < e.getTime()).length}); }
   const mx = Math.max(3, ...weeks.map(x => x.c));
@@ -885,8 +892,8 @@ function vProgreso(){
   for (const w of d30) for (const e of w.ex) { const gr = (exGet(e.id) || {}).g; if (!gr || gr === 'cardio') continue; ms[gr] = (ms[gr] || 0) + e.sets.filter(s => s.t !== 'w').length; }
   const mmax = Math.max(1, ...Object.values(ms));
   h += `<section class="card" id="mus"><div class="cardh"><h2 class="sl">Series por grupo muscular</h2><span class="muted small">últimos 30 días</span></div>${d30.length ? GROUPS.filter(([g]) => g !== 'cardio').map(([g, l]) => `<div class="hb"><span>${esc(l)}</span><div class="bar"><i style="width:${((ms[g] || 0) / mmax * 100).toFixed(1)}%;background:${GCOL[g]}"></i></div><b>${ms[g] || 0}</b></div>`).join('') + '<p class="note" style="margin-top:8px">Referencia orientativa para ganar músculo: unas 10 a 20 series por grupo a la semana, es decir, unas 40 a 80 en 30 días.</p>' : '<p class="empty">Cuando registres entrenos verás qué grupos trabajas más y cuáles se quedan cortos.</p>'}</section>`;
-  const recs = allEx().filter(e => e.t === 'w').map(e => ({e, b: bestOf(e.id)})).filter(x => x.b.n).sort((a, b) => b.b.n - a.b.n).slice(0, 8);
-  h += `<section class="card" id="recs"><div class="cardh"><h2 class="sl">Mejores marcas</h2><span class="muted small">tus ejercicios más hechos</span></div>${recs.length ? recs.map(({e, b}) => `<button class="rec" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span>${esc(exName(e.id))}<small>${plural(b.n, 'sesión', 'sesiones')} · 1RM estimado ${n1(b.e1)} kg</small></span><b>${b.set ? esc(fmtSet(b.set, 'w')) : '—'}</b></button>`).join('') : '<p class="empty">Tus récords aparecerán aquí.</p>'}</section>`;
+  const recs = allEx().filter(e => e.t === 'w' || (isCalM() && (e.t === 'bw' || e.t === 't'))).map(e => ({e, b: bestOf(e.id)})).filter(x => x.b.n).sort((a, b) => b.b.n - a.b.n).slice(0, 8);
+  h += `<section class="card" id="recs"><div class="cardh"><h2 class="sl">Mejores marcas</h2><span class="muted small">tus ejercicios más hechos</span></div>${recs.length ? recs.map(({e, b}) => `<button class="rec" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span>${esc(exName(e.id))}<small>${plural(b.n, 'sesión', 'sesiones')}${e.t === 'w' ? ` · 1RM estimado ${n1(b.e1)} kg` : ''}</small></span><b>${recTxt(e, b)}</b></button>`).join('') : '<p class="empty">Tus récords aparecerán aquí.</p>'}</section>`;
   h += sl('Historial', '', 'hist');
   h += ws.length ? ws.slice(0, PG.n).map(wCard).join('') + (ws.length > PG.n ? '<button class="btn sec wide" data-a="histMore">Ver más entrenos</button>' : '') : '<p class="empty">Aquí aparecerán tus entrenos cuando termines el primero.</p>';
   return h;
@@ -982,9 +989,9 @@ function openWk(){
 function closeWk(){ const wk = $('#wk'); wk.hidden = true; wk.innerHTML = ''; unlock(); renderMini(); }
 function renderWk(){
   const w = ED.w, live = ED.mode === 'live', wk = $('#wk'), st = wk.scrollTop;
-  wk.innerHTML = `<div class="wkin"><header class="wkh"><button class="icb" data-a="wMin" aria-label="${live ? 'Minimizar el entreno' : 'Cerrar sin guardar'}">${ic(live ? 'down' : 'x')}</button><div class="wkt"><input class="wkname" data-f="wName" value="${esc(w.n)}" aria-label="Nombre del entreno" autocomplete="off"><div class="wkstats">${live ? `<span><b data-wk-time>${hms((Date.now() - w.start) / 1000)}</b></span>` : `<span>${esc(fdayTs(w.start))}</span>`}<span><b id="wkVol">${n0(wVol(w))}</b> kg</span><span><b id="wkSets">${wSets(w)}</b> series</span></div></div><button class="btn pri sm" data-a="${live ? 'wFinish' : 'wSaveEdit'}">${live ? 'Terminar' : 'Guardar'}</button></header>
+  wk.innerHTML = `<div class="wkin"><header class="wkh"><button class="icb" data-a="wMin" aria-label="${live ? 'Minimizar el entreno' : 'Cerrar sin guardar'}">${ic(live ? 'down' : 'x')}</button><div class="wkt"><input class="wkname" data-f="wName" value="${esc(w.n)}" aria-label="Nombre del entreno" autocomplete="off"><div class="wkstats">${live ? `<span><b data-wk-time>${hms((Date.now() - w.start) / 1000)}</b></span>` : `<span>${esc(fdayTs(w.start))}</span>`}<span><b id="wkVol">${n0(volShow(w).v)}</b> <span id="wkVolU">${volShow(w).u}</span></span><span><b id="wkSets">${wSets(w)}</b> series</span></div></div><button class="btn pri sm" data-a="${live ? 'wFinish' : 'wSaveEdit'}">${live ? 'Terminar' : 'Guardar'}</button></header>
   ${live ? '' : `<div class="editmeta"><label class="f">Fecha<input class="in" type="date" data-f="edDate" value="${ds(new Date(w.start))}" max="${ds()}"></label><label class="f">Duración (min)<input class="in" inputmode="numeric" data-f="edDur" value="${Math.max(1, Math.round(((w.end || w.start) - w.start) / 60000))}"></label></div>`}
-  <div id="wkBody">${w.ex.map((e, i) => exBlock(e, i)).join('')}</div>
+  ${calTip(w)}<div id="wkBody">${w.ex.map((e, i) => exBlock(e, i)).join('')}</div>
   <div class="wkfoot">${w.ex.length ? '' : '<p class="empty">Añade el primer ejercicio para empezar a apuntar series.</p>'}<button class="btn sec big" data-a="wAddEx">${ic('plus')} Añadir ejercicio</button>${live ? '<button class="btn ghost danger" data-a="wDiscard">Descartar entreno</button>' : ''}</div></div><div id="restBar" class="restbar"></div>`;
   wk.scrollTop = st; renderRestBar();
 }
@@ -1006,29 +1013,39 @@ function phVal(e, si, f){
   return '';
 }
 function progHint(e){
-  const prev = prevOf(e.id); if (!prev.length) return '';
-  const t = exType(e.id), line = setsLine(prev, t); if (!line) return '';
+  const prev = prevOf(e.id), t = exType(e.id), fallo = /fallo/i.test(e.reps || '');
+  const line = prev.length ? setsLine(prev, t) : '';
+  if (!line) return fallo ? '<b>Al fallo:</b> todas las que puedas, con buena técnica' : '';
   let h = `Última vez: ${esc(line)}`;
+  const work = prev.filter(s => s.t !== 'w'), rg = parseRange(e.reps);
   if (t === 'w') {
-    const work = prev.filter(s => s.t !== 'w'), rg = parseRange(e.reps), kg = Math.max(0, ...work.map(s => +s.kg || 0));
+    const kg = Math.max(0, ...work.map(s => +s.kg || 0));
     if (rg && kg > 0 && work.length && work.every(s => (+s.r || 0) >= rg[1])) h += ` · <b>prueba con ${esc(n1(kg + exInc(e.id)))} kg</b>`;
   }
-  if (e.reps) h += ` · objetivo ${esc(e.reps)} ${t === 't' ? 's' : 'reps'}`;
+  if (t === 'bw' && rg && work.length && work.every(s => (+s.r || 0) >= rg[1])) h += ' · <b>sube de nivel: más lastre o una variante más difícil</b>';
+  if (fallo) h += ' · <b>al fallo: intenta superarla</b>';
+  else if (e.reps) h += ` · objetivo ${esc(e.reps)} ${t === 't' ? 's' : 'reps'}`;
   return h;
 }
 function exBlock(e, i){
-  const t = exType(e.id), cols = COLS[t], prev = prevOf(e.id), m = S.exm[e.id] || {}, hint = progHint(e);
+  const t = exType(e.id), cols = colsOf(e), prev = prevOf(e.id), m = S.exm[e.id] || {}, hint = progHint(e);
   const rows = e.sets.map((s, si) => {
     const p = prev[si], lab = setLabel(e, si);
     return `<div class="srow${s.done ? ' done' : ''}"><button class="stype t-${s.t}" data-a="setType" data-ei="${i}" data-si="${si}" aria-label="Serie ${lab}: cambiar tipo o borrar">${lab}</button><button class="prev" data-a="setPrev" data-ei="${i}" data-si="${si}" aria-label="Copiar la serie anterior">${s.pr ? '<span class="prb">PR</span> ' : ''}${p ? esc(fmtSet(p, t)) : '—'}</button>${cols.map(([f, l]) => `<input class="ni" inputmode="decimal" autocomplete="off" data-f="setVal" data-k="${f}" data-ei="${i}" data-si="${si}" value="${esc(s[f] ?? '')}" placeholder="${esc(phVal(e, si, f))}" aria-label="${esc(l)}, serie ${lab}">`).join('')}<button class="chk" data-a="setDone" data-ei="${i}" data-si="${si}" aria-pressed="${!!s.done}" aria-label="Serie ${lab} hecha">${ic('check')}</button></div>`;
   }).join('');
-  return `<article class="exb" data-ei="${i}"><div class="exh"><button class="exhb" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span class="exn">${esc(exName(e.id))}</span></button><button class="icb" data-a="exMenu" data-ei="${i}" aria-label="Opciones de ${esc(exName(e.id))}">${ic('more', 1)}</button></div>${hint ? `<p class="hint">${hint}</p>` : ''}<input class="exnote" data-f="exNote" data-ei="${i}" value="${esc(m.note || '')}" placeholder="Ajustes de la máquina: asiento, agarre, pin…" aria-label="Ajustes de la máquina" autocomplete="off">${ED.mode === 'live' ? `<button class="restchip" data-a="exRest" data-ei="${i}">${ic('timer')} Descanso: ${e.rest ? mmss(e.rest) : 'sin temporizador'}</button>` : ''}<div class="sets c${cols.length}"><div class="shd"><span>Serie</span><span>Anterior</span>${cols.map(c => `<span>${c[1]}</span>`).join('')}<span>${ic('check')}</span></div>${rows}</div><button class="btn ghost" data-a="setAdd" data-ei="${i}">${ic('plus')} Añadir serie</button></article>`;
+  return `<article class="exb" data-ei="${i}"><div class="exh"><button class="exhb" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span class="exn">${esc(exName(e.id))}</span></button><button class="icb" data-a="exMenu" data-ei="${i}" aria-label="Opciones de ${esc(exName(e.id))}">${ic('more', 1)}</button></div>${hint ? `<p class="hint">${hint}</p>` : ''}<input class="exnote" data-f="exNote" data-ei="${i}" value="${esc(m.note || '')}" placeholder="${esc(notePh(e.id))}" aria-label="${esc(notePh(e.id, 1))}" autocomplete="off">${ED.mode === 'live' ? `<button class="restchip" data-a="exRest" data-ei="${i}">${ic('timer')} Descanso: ${e.rest ? mmss(e.rest) : 'sin temporizador'}</button>` : ''}<div class="sets c${cols.length}"><div class="shd"><span>Serie</span><span>Anterior</span>${cols.map(c => `<span>${c[1]}</span>`).join('')}<span>${ic('check')}</span></div>${rows}</div><button class="btn ghost" data-a="setAdd" data-ei="${i}">${ic('plus')} Añadir serie</button></article>`;
 }
 function rerenderEx(i){ const el = $(`#wkBody .exb[data-ei="${i}"]`); if (el && ED.w.ex[i]) el.outerHTML = exBlock(ED.w.ex[i], i); }
 function renderBody(){ const b = $('#wkBody'); if (!b) return; b.innerHTML = ED.w.ex.map((e, i) => exBlock(e, i)).join(''); updStats(); }
-function updStats(){ const v = $('#wkVol'), s = $('#wkSets'); if (v) v.textContent = n0(wVol(ED.w)); if (s) s.textContent = wSets(ED.w); }
+function updStats(){ const v = $('#wkVol'), u = $('#wkVolU'), s = $('#wkSets'), vs = volShow(ED.w); if (v) v.textContent = n0(vs.v); if (u) u.textContent = vs.u; if (s) s.textContent = wSets(ED.w); }
 const saveED = (d = 2500) => { if (ED && ED.mode === 'live') touchLive(d); };
-function isPR(id, s){ const b = bestOf(id, ED.w.id); if (!b.n) return false; const kg = num(s.kg), r = num(s.r); return e1(kg, r) > b.e1 + 0.05 || (kg > b.kg + 0.01 && r >= 1); }
+function isPR(id, s){
+  const b = bestOf(id, ED.w.id); if (!b.n) return false;
+  const t = exType(id), kg = num(s.kg) || 0, r = num(s.r) || 0;
+  if (t === 't') return num(s.s) > b.s;
+  if (t === 'bw') return r > b.r || (kg > b.kg + 0.01 && r >= 1);
+  return e1(kg, r) > b.e1 + 0.05 || (kg > b.kg + 0.01 && r >= 1);
+}
 function pickForWk(){
   pickSheet({title: 'Añadir ejercicios', onPick: ids => {
     if (!ED) return;
@@ -1107,7 +1124,7 @@ A.setDone = t => {
   const ty = exType(e.id);
   if (s.done) { s.done = false; delete s.pr; }
   else {
-    for (const [f] of COLS[ty]) if (s[f] == null || s[f] === '') { const v = phVal(e, si, f); if (v !== '') s[f] = v; }
+    for (const [f] of colsOf(e)) if (f !== 'rx' && (s[f] == null || s[f] === '')) { const v = phVal(e, si, f); if (v !== '') s[f] = v; }
     if (!validSet(s, ty)) {
       const need = ty === 'w' && !Number.isFinite(num(s.kg)) ? 'kg' : REQ[ty];
       toast({kg: 'Escribe el peso', r: 'Escribe las repeticiones', s: 'Escribe los segundos', min: 'Escribe los minutos'}[need]);
@@ -1115,7 +1132,8 @@ A.setDone = t => {
       return;
     }
     s.done = true;
-    if (ty === 'w' && s.t !== 'w' && isPR(e.id, s)) { s.pr = 1; toast(`Nuevo récord en ${exName(e.id)}`); }
+    if ((ty === 'w' || ty === 'bw' || ty === 't') && s.t !== 'w' && isPR(e.id, s)) { s.pr = 1; toast(`Nuevo récord en ${exName(e.id)}`); }
+    else if ((ty === 'bw' || ty === 't') && s.t !== 'w') { const bt = beatPrev(e, si); if (bt) toast(bt); }
     if (ED.mode === 'live' && e.rest > 0) restStart(e.rest, exName(e.id));
     if (S.set.vib) { try { navigator.vibrate && navigator.vibrate(25); } catch (er) { /* nada */ } }
   }
@@ -1155,12 +1173,13 @@ A.exMenu = t => {
   if (x.eq === 'bar' || x.eq === 'mp') items.push({l: 'Calculadora de discos', ic: 'disc', fn: () => plateSheet(num(e.sets.find(s => s.kg)?.kg) || num(phVal(e, 0, 'kg')) || '')});
   if (x.t === 'w') items.push({l: 'Series de calentamiento', ic: 'fire', fn: () => wuSheet(num(e.sets.find(s => s.t !== 'w' && s.kg)?.kg) || num(phVal(e, 0, 'kg')) || '', x.eq === 'bar' || x.eq === 'mp' ? 'bar' : x.eq === 'man' ? 'db' : 'maq',
     (list, kg) => { e.sets = [...list.map(w => ({t: 'w', kg: w.kg, r: w.r, done: ED.mode === 'edit'})), ...e.sets.filter(st => !(st.t === 'w' && !st.done && !st.kg))]; const m = exm(e.id); if (m.cur == null && kg > 0) { m.cur = kg; touchS(); } saveED(); rerenderEx(i); updStats(); })});
+  if (x.t === 'bw' && modeOf() !== 'g' && !colsHasKg(e)) { const m = S.exm[e.id] || {}; items.push({l: m.lastre ? 'Quitar la columna de lastre' : 'Añadir lastre (+kg)', ic: 'dumb', fn: () => { const mm = exm(e.id); if (mm.lastre) delete mm.lastre; else mm.lastre = 1; touchS(); rerenderEx(i); }}); }
   if (i > 0) items.push({l: 'Subir', ic: 'up', fn: () => mvEx(i, -1)});
   if (i < ED.w.ex.length - 1) items.push({l: 'Bajar', ic: 'down', fn: () => mvEx(i, 1)});
   items.push({l: 'Cambiar por otro ejercicio', ic: 'swap', fn: () => pickSheet({multi: false, title: 'Cambiar ejercicio', onPick: ids => {
     const nid = ids[0]; if (!nid || !ED) return;
     e.id = nid; e.rest = exRest(nid); e.reps = exType(nid) === 'w' ? (e.reps || '8-12') : '';
-    for (const s of e.sets) { for (const k of ['kg', 'r', 's', 'min', 'km']) delete s[k]; if (ED.mode === 'live') s.done = false; delete s.pr; }
+    for (const s of e.sets) { for (const k of ['kg', 'r', 'rx', 's', 'min', 'km']) delete s[k]; if (ED.mode === 'live') s.done = false; delete s.pr; }
     saveED(); renderBody();
   }})});
   items.push({l: 'Quitar ejercicio', ic: 'trash', danger: true, fn: () => {
@@ -1175,20 +1194,21 @@ function summarySheet(w, prs, ups){
   if (typeof rkDefs === 'function') rkDefs();
   openSheet({kind: 'sum', id: w.id, render: () => ({
     h: `<div class="shtt"><h2>Entreno guardado</h2><p class="muted small">${esc(w.n)} · ${fdur(w.end - w.start)}</p></div>${xBtn}`,
-    b: `${ups && ups.length && typeof rkUpHTML === 'function' ? rkUpHTML(ups) : ''}<div class="tiles"><div class="tile"><b>${n0(wVol(w))}</b><span>kg de volumen</span></div><div class="tile"><b>${wSets(w)}</b><span>${wSets(w) === 1 ? 'serie efectiva' : 'series efectivas'}</span></div><div class="tile"><b>${w.ex.length}</b><span>${w.ex.length === 1 ? 'ejercicio' : 'ejercicios'}</span></div><div class="tile"><b>${prs.length}</b><span>${prs.length === 1 ? 'récord' : 'récords'}</span></div></div>${prs.length ? `<section><h3>Récords de hoy</h3><div class="hist">${prs.map(p => `<div class="hrow"><span>${esc(exName(p.id))}</span><span>${esc(fmtSet(p.s, 'w'))} <span class="prb">PR</span></span></div>`).join('')}</div></section>` : ''}<p class="note">El peso de trabajo de cada máquina se ha actualizado en Máquinas.</p>`,
+    b: `${ups && ups.length && typeof rkUpHTML === 'function' ? rkUpHTML(ups) : ''}<div class="tiles">${volTile(w)}<div class="tile"><b>${wSets(w)}</b><span>${wSets(w) === 1 ? 'serie efectiva' : 'series efectivas'}</span></div><div class="tile"><b>${w.ex.length}</b><span>${w.ex.length === 1 ? 'ejercicio' : 'ejercicios'}</span></div><div class="tile"><b>${prs.length}</b><span>${prs.length === 1 ? 'récord' : 'récords'}</span></div></div>${prs.length ? `<section><h3>Récords de hoy</h3><div class="hist">${prs.map(p => `<div class="hrow"><span>${esc(exName(p.id))}</span><span>${esc(fmtSet(p.s, exType(p.id)))} <span class="prb">PR</span></span></div>`).join('')}</div></section>` : ''}${w.ex.some(e => exType(e.id) === 'w') ? '<p class="note">El peso de trabajo de cada máquina se ha actualizado en Máquinas.</p>' : ''}`,
     f: `${w.rid ? '' : '<button class="btn sec" data-a="saveAsRoutine">Guardar como rutina</button>'}<button class="btn pri" data-a="shClose">Hecho</button>`})});
 }
 A.saveAsRoutine = (t, ev, o) => {
   const w = W[o.id]; if (!w) return;
   matR();
   const r = {id: 'r' + uid(), n: w.n, ex: w.ex.map(e => ({id: e.id, sets: e.sets.filter(s => s.t !== 'w').length || e.sets.length, reps: e.reps || '', rest: e.rest || exRest(e.id)}))};
+  const rm = rGuess(r); if (rm) r.m = rm;
   S.rout.push(r); w.rid = r.id; saveW(w); touchS(); closeSheet(o); render(); toast('Rutina guardada');
 };
 function wViewSheet(id){
   openSheet({kind: 'wv', id, render: o => {
     const w = W[o.id]; if (!w) return {h: xBtn, b: '<p class="empty">Este entreno ya no existe.</p>'};
     return {h: `<div class="shtt"><h2>${esc(w.n)}</h2><p class="muted small">${esc(fdayTs(w.start))} · ${hhmm(w.start)} · ${fdur((w.end || w.start) - w.start)}</p></div>${xBtn}`,
-      b: `<div class="tiles"><div class="tile"><b>${n0(wVol(w))}</b><span>kg de volumen</span></div><div class="tile"><b>${wSets(w)}</b><span>${wSets(w) === 1 ? 'serie efectiva' : 'series efectivas'}</span></div><div class="tile"><b>${wPRs(w)}</b><span>${wPRs(w) === 1 ? 'récord' : 'récords'}</span></div></div>${w.ex.map(e => { const t = exType(e.id); let n = 0; return `<section><button class="exhb" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span class="exn">${esc(exName(e.id))}</span></button><div class="hist">${e.sets.map(s => `<div class="hrow"><span>${s.t === 'n' ? 'Serie ' + (++n) : {w: 'Calentamiento', d: 'Drop set', f: 'Al fallo'}[s.t] || 'Serie'}</span><span>${esc(fmtSet(s, t))}${s.pr ? ' <span class="prb">PR</span>' : ''}</span></div>`).join('')}</div></section>`; }).join('')}`,
+      b: `<div class="tiles">${volTile(w)}<div class="tile"><b>${wSets(w)}</b><span>${wSets(w) === 1 ? 'serie efectiva' : 'series efectivas'}</span></div><div class="tile"><b>${wPRs(w)}</b><span>${wPRs(w) === 1 ? 'récord' : 'récords'}</span></div></div>${w.ex.map(e => { const t = exType(e.id); let n = 0; return `<section><button class="exhb" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id, 'sm')}<span class="exn">${esc(exName(e.id))}</span></button><div class="hist">${e.sets.map(s => `<div class="hrow"><span>${s.t === 'n' ? 'Serie ' + (++n) : {w: 'Calentamiento', d: 'Drop set', f: 'Al fallo'}[s.t] || 'Serie'}</span><span>${esc(fmtSet(s, t))}${s.pr ? ' <span class="prb">PR</span>' : ''}</span></div>`).join('')}</div></section>`; }).join('')}`,
       f: '<button class="btn ghost danger" data-a="wDelete">Borrar</button><button class="btn sec" data-a="wEditGo">Editar</button><button class="btn pri" data-a="wRepeat">Repetir</button>'};
   }});
 }
@@ -1208,7 +1228,7 @@ function routineSheet(r){
 function rtRender(o){
   const r = o.st.r;
   return {h: `<h2>${o.st.isNew ? 'Nueva rutina' : 'Editar rutina'}</h2>${xBtn}`,
-    b: `<label class="f">Nombre<input class="in" data-f="rtName" value="${esc(r.n)}" placeholder="Ej.: Torso A" autocomplete="off"></label>${r.ex.length ? r.ex.map((e, i) => `<div class="rte"><div class="rteh"><b>${esc(exName(e.id))}</b><div class="rtea"><button class="icb" data-a="rtMv" data-i="${i}" data-d="-1" aria-label="Subir"${i ? '' : ' disabled'}>${ic('up')}</button><button class="icb" data-a="rtMv" data-i="${i}" data-d="1" aria-label="Bajar"${i < r.ex.length - 1 ? '' : ' disabled'}>${ic('down')}</button><button class="icb" data-a="rtDel" data-i="${i}" aria-label="Quitar">${ic('x')}</button></div></div><div class="rteg"><div class="step">Series<div><button class="sb" data-a="rtSets" data-i="${i}" data-d="-1" aria-label="Una serie menos">−</button><b>${e.sets}</b><button class="sb" data-a="rtSets" data-i="${i}" data-d="1" aria-label="Una serie más">+</button></div></div><label class="f">Reps<input class="in" data-f="rtReps" data-i="${i}" value="${esc(e.reps || '')}" placeholder="8-12" autocomplete="off"></label><label class="f">Descanso<select class="in" data-f="rtRest" data-i="${i}">${restOpts(e.rest != null ? e.rest : exRest(e.id))}</select></label></div></div>`).join('') : '<p class="empty">Añade los ejercicios de esta rutina.</p>'}<button class="btn sec wide" data-a="rtAdd">${ic('plus')} Añadir ejercicios</button><label class="chkrow"><input type="checkbox" data-f="rtPlan"${r.plan ? ' checked' : ''}>En mi rotación semanal: la app te dice cuál te toca</label>`,
+    b: `<label class="f">Nombre<input class="in" data-f="rtName" value="${esc(r.n)}" placeholder="Ej.: Torso A" autocomplete="off"></label>${r.ex.length ? r.ex.map((e, i) => `<div class="rte"><div class="rteh"><b>${esc(exName(e.id))}</b><div class="rtea"><button class="icb" data-a="rtMv" data-i="${i}" data-d="-1" aria-label="Subir"${i ? '' : ' disabled'}>${ic('up')}</button><button class="icb" data-a="rtMv" data-i="${i}" data-d="1" aria-label="Bajar"${i < r.ex.length - 1 ? '' : ' disabled'}>${ic('down')}</button><button class="icb" data-a="rtDel" data-i="${i}" aria-label="Quitar">${ic('x')}</button></div></div><div class="rteg"><div class="step">Series<div><button class="sb" data-a="rtSets" data-i="${i}" data-d="-1" aria-label="Una serie menos">−</button><b>${e.sets}</b><button class="sb" data-a="rtSets" data-i="${i}" data-d="1" aria-label="Una serie más">+</button></div></div><label class="f">Reps<input class="in" data-f="rtReps" data-i="${i}" value="${esc(e.reps || '')}" placeholder="${isCalM() ? 'fallo, 8-12…' : '8-12'}" autocomplete="off"></label><label class="f">Descanso<select class="in" data-f="rtRest" data-i="${i}">${restOpts(e.rest != null ? e.rest : exRest(e.id))}</select></label></div></div>`).join('') : '<p class="empty">Añade los ejercicios de esta rutina.</p>'}<button class="btn sec wide" data-a="rtAdd">${ic('plus')} Añadir ejercicios</button><label class="chkrow"><input type="checkbox" data-f="rtPlan"${r.plan ? ' checked' : ''}>En mi rotación semanal: la app te dice cuál te toca</label>`,
     f: `${o.st.isNew ? '' : '<button class="btn ghost danger" data-a="rtRemove">Borrar</button>'}<button class="btn pri" data-a="rtSave">Guardar rutina</button>`};
 }
 A.rNew = () => routineSheet(null);
@@ -1223,6 +1243,7 @@ A.rtAdd = (t, ev, o) => pickSheet({title: 'Añadir a la rutina', onPick: ids => 
 A.rtSave = (t, ev, o) => {
   const r = o.st.r; r.n = (r.n || '').trim() || 'Rutina';
   if (!r.ex.length) { toast('Añade al menos un ejercicio'); return; }
+  if (o.st.isNew && !r.m) { const g = rGuess(r); if (g) r.m = g; }
   matR(); const i = S.rout.findIndex(x => x.id === r.id);
   if (i >= 0) S.rout[i] = r; else S.rout.push(r);
   untomb('r', r.id); touchS(); closeSheet(o); render(); toast('Rutina guardada');
@@ -1248,7 +1269,7 @@ const pkFoot = o => `<button class="btn pri" data-a="pkDone"${o.st.sel.length ? 
 function pkRender(o){
   const st = o.st;
   return {h: `<h2>${esc(st.title)}</h2>${xBtn}`,
-    b: `<div class="sbox">${ic('search')}<input class="in" data-f="pkQ" placeholder="Buscar: jalón, prensa, curl…" value="${esc(st.q)}" aria-label="Buscar ejercicio" autocomplete="off"></div><div class="chips">${[['all', 'Todos'], ...GROUPS].map(([g, l]) => `<button class="chip" data-a="pkG" data-g="${g}" aria-pressed="${st.g === g}">${esc(l)}</button>`).join('')}</div><div id="pkList">${pkList(o)}</div><button class="btn sec wide" data-a="exNew">${ic('plus')} Crear máquina o ejercicio</button>`,
+    b: `<div class="sbox">${ic('search')}<input class="in" data-f="pkQ" placeholder="${modeOf() === 'c' ? 'Buscar: flexiones, dominadas…' : 'Buscar: jalón, prensa, curl…'}" value="${esc(st.q)}" aria-label="Buscar ejercicio" autocomplete="off"></div><div class="chips">${[['all', 'Todos'], ...GROUPS].map(([g, l]) => `<button class="chip" data-a="pkG" data-g="${g}" aria-pressed="${st.g === g}">${esc(l)}</button>`).join('')}</div><div id="pkList">${pkList(o)}</div><button class="btn sec wide" data-a="exNew">${ic('plus')} ${modeOf() === 'c' ? 'Crear ejercicio' : 'Crear máquina o ejercicio'}</button>`,
     f: st.multi ? pkFoot(o) : ''};
 }
 function pkList(o){
@@ -1272,18 +1293,19 @@ A.pkDone = (t, ev, o) => { const ids = o.st.sel.slice(); closeSheet(o); o.st.onP
 
 /* ===== crear máquina o ejercicio ===== */
 function newExSheet(){
-  openSheet({kind: 'newex', cls: 'narrow', st: {n: '', g: MQ.g !== 'all' ? MQ.g : 'pecho', eq: 'maq', t: 'w'}, render: o => ({h: `<h2>Nueva máquina o ejercicio</h2>${xBtn}`,
-    b: `<label class="f">Nombre<input class="in" data-f="nxN" value="${esc(o.st.n)}" placeholder="Ej.: Press de pecho Hammer" autocomplete="off"></label><label class="f">Grupo muscular<select class="in" data-f="nxG">${GROUPS.map(([g, l]) => `<option value="${g}"${o.st.g === g ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="f">Equipo<select class="in" data-f="nxE">${Object.entries(EQ).map(([k, l]) => `<option value="${k}"${o.st.eq === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="f">Qué apuntas<select class="in" data-f="nxT">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}"${o.st.t === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`,
+  const c = modeOf() === 'c';
+  openSheet({kind: 'newex', cls: 'narrow', st: {n: '', g: MQ.g !== 'all' && MQ.g !== 'hab' ? MQ.g : 'pecho', eq: c ? 'sue' : 'maq', t: c ? 'bw' : 'w'}, render: o => ({h: `<h2>${c ? 'Nuevo ejercicio' : 'Nueva máquina o ejercicio'}</h2>${xBtn}`,
+    b: `<label class="f">Nombre<input class="in" data-f="nxN" value="${esc(o.st.n)}" placeholder="${c ? 'Ej.: Flexiones con palmada' : 'Ej.: Press de pecho Hammer'}" autocomplete="off"></label><label class="f">Grupo muscular<select class="in" data-f="nxG">${GROUPS.map(([g, l]) => `<option value="${g}"${o.st.g === g ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="f">Equipo<select class="in" data-f="nxE">${Object.entries(EQ).map(([k, l]) => `<option value="${k}"${o.st.eq === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="f">Qué apuntas<select class="in" data-f="nxT">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}"${o.st.t === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`,
     f: '<button class="btn pri" data-a="nxSave">Crear</button>'})});
 }
 A.exNew = () => newExSheet();
 FI.nxN = (t, ev, o) => { o.st.n = t.value; };
 FC.nxG = (t, ev, o) => { o.st.g = t.value; };
-FC.nxE = (t, ev, o) => { o.st.eq = t.value; if (t.value === 'car') { o.st.t = 'c'; o.st.g = 'cardio'; } else if (t.value === 'pc' && o.st.t === 'w') o.st.t = 'bw'; renderSheet(o); };
+FC.nxE = (t, ev, o) => { o.st.eq = t.value; if (t.value === 'car') { o.st.t = 'c'; o.st.g = 'cardio'; } else if (['pc', 'sue', 'bfi', 'par'].includes(t.value) && o.st.t === 'w') o.st.t = 'bw'; renderSheet(o); };
 FC.nxT = (t, ev, o) => { o.st.t = t.value; };
 A.nxSave = (t, ev, o) => {
   const n = o.st.n.trim(); if (!n) { toast('Ponle un nombre'); return; }
-  const e = {id: 'x' + uid(), n: n.slice(0, 60), g: o.st.g, eq: o.st.eq, t: o.st.t, inc: o.st.eq === 'man' ? 2 : (o.st.eq === 'bar' || o.st.eq === 'mp') ? 2.5 : 5};
+  const e = {id: 'x' + uid(), n: n.slice(0, 60), g: o.st.g, eq: o.st.eq, t: o.st.t, inc: o.st.eq === 'man' ? 2 : (o.st.eq === 'bar' || o.st.eq === 'mp' || o.st.t === 'bw') ? 2.5 : 5, m: modeOf()};
   S.cex.push(e); touchS(); closeSheet(o); toast('Creado');
   const pk = SH.find(x => x.kind === 'pick');
   if (pk) { if (!pk.st.multi) { closeSheet(pk); pk.st.onPick([e.id]); return; } pk.st.sel.push(e.id); pk.st.q = ''; renderSheet(pk); return; }
@@ -1312,7 +1334,8 @@ function exRender(o){
   if (tips.length) body += `<section><h3>Cómo hacerlo</h3><ol class="tips">${tips.map(tp => `<li>${esc(tp)}</li>`).join('')}</ol></section>`;
   const errs = typeof anErrs === 'function' ? anErrs(id) : [];
   if (errs.length) body += `<section><h3>Errores comunes</h3><ul class="errs">${errs.map(tp => `<li>${esc(tp)}</li>`).join('')}</ul></section>`;
-  if (t === 'w' || t === 'bw' || t === 'as') body += `<div class="cur"><span class="lab">${t === 'as' ? 'Ayuda actual' : t === 'bw' ? 'Lastre actual' : 'Peso de trabajo'}<small>${m.d ? 'actualizado: ' + esc(fday(m.d).toLowerCase()) : 'apúntalo aquí o se rellena al terminar un entreno'}</small></span><span class="stepper"><button class="sb" data-a="curStep" data-d="-1" aria-label="Bajar">−</button><input inputmode="decimal" data-f="exmCur" value="${esc(ins(m.cur))}" placeholder="0" aria-label="Kilos" autocomplete="off"><button class="sb" data-a="curStep" data-d="1" aria-label="Subir">+</button></span></div>`;
+  const cx = exCalTx(id);
+  if (t === 'w' || t === 'as' || (t === 'bw' && (!cx || num(m.cur) > 0 || m.lastre))) body += `<div class="cur"><span class="lab">${t === 'as' ? 'Ayuda actual' : t === 'bw' ? 'Lastre actual' : 'Peso de trabajo'}<small>${m.d ? 'actualizado: ' + esc(fday(m.d).toLowerCase()) : 'apúntalo aquí o se rellena al terminar un entreno'}</small></span><span class="stepper"><button class="sb" data-a="curStep" data-d="-1" aria-label="Bajar">−</button><input inputmode="decimal" data-f="exmCur" value="${esc(ins(m.cur))}" placeholder="0" aria-label="Kilos" autocomplete="off"><button class="sb" data-a="curStep" data-d="1" aria-label="Subir">+</button></span></div>`;
   if (ses.length) {
     const tiles = t === 'w' ? [[n1(b.kg) + ' kg', 'mejor peso'], [n1(b.e1) + ' kg', '1RM estimado'], [b.set ? fmtSet(b.set, t) : '—', 'mejor serie'], [String(ses.length), 'sesiones']]
       : t === 't' ? [[n0(b.s) + ' s', 'mejor tiempo'], [String(ses.length), 'sesiones']]
@@ -1327,9 +1350,9 @@ function exRender(o){
     if (t === 'w' && b.e1 > 0) body += `<section><h3>Pesos estimados según repeticiones</h3><div class="scroll"><table class="rmt"><tr><th>Reps</th>${[1, 3, 5, 8, 10, 12].map(r => `<th>${r}</th>`).join('')}</tr><tr><td>kg</td>${[1, 3, 5, 8, 10, 12].map(r => `<td>${n1(rmFor(b.e1, r, exInc(id)))}</td>`).join('')}</tr></table></div><p class="note">Fórmula de Epley a partir de tu mejor serie, redondeado a saltos de ${n2(exInc(id))} kg.</p></section>`;
     body += `<section><h3>Historial</h3><div class="hist">${ses.slice(0, 12).map(({w, e}) => `<div class="hrow"><span>${esc(fdayTs(w.start))}</span><span>${esc(setsLine(e.sets, t) || '—')}</span></div>`).join('')}</div>${ses.length > 12 ? `<p class="note">Y ${plural(ses.length - 12, 'sesión', 'sesiones')} más.</p>` : ''}</section>`;
   } else body += '<p class="empty">Aún no lo has hecho en ningún entreno. Cuando lo hagas verás aquí tus marcas, la gráfica y el historial.</p>';
-  body += `<label class="f">Ajustes de la máquina<textarea class="in" data-f="exmNote" placeholder="Asiento en 4, respaldo en 2, agarre neutro…">${esc(m.note || '')}</textarea></label><div class="grid2"><label class="f">Descanso<select class="in" data-f="exmRest">${restOpts(exRest(id))}</select></label>${t === 'w' || t === 'bw' || t === 'as' ? `<label class="f">Salto de peso<select class="in" data-f="exmInc">${[0.5, 1, 1.25, 2, 2.5, 5, 10].map(v => `<option value="${v}"${exInc(id) === v ? ' selected' : ''}>${n2(v)} kg</option>`).join('')}</select></label>` : '<span></span>'}</div><label class="f">Nombre en tu gimnasio<input class="in" data-f="exmName" value="${esc(m.nm || '')}" placeholder="${esc(x.n || '')}" autocomplete="off"></label>`;
+  body += `<label class="f">${cx ? 'Notas' : 'Ajustes de la máquina'}<textarea class="in" data-f="exmNote" placeholder="${cx ? 'Agarre, altura de la barra, progresión que usas…' : 'Asiento en 4, respaldo en 2, agarre neutro…'}">${esc(m.note || '')}</textarea></label><div class="grid2"><label class="f">Descanso<select class="in" data-f="exmRest">${restOpts(exRest(id))}</select></label>${t === 'w' || t === 'as' || (t === 'bw' && (!cx || num(m.cur) > 0 || m.lastre)) ? `<label class="f">Salto de peso<select class="in" data-f="exmInc">${[0.5, 1, 1.25, 2, 2.5, 5, 10].map(v => `<option value="${v}"${exInc(id) === v ? ' selected' : ''}>${n2(v)} kg</option>`).join('')}</select></label>` : '<span></span>'}</div><label class="f">${cx ? 'Tu nombre para este ejercicio' : 'Nombre en tu gimnasio'}<input class="in" data-f="exmName" value="${esc(m.nm || '')}" placeholder="${esc(x.n || '')}" autocomplete="off"></label>`;
   return {h: `<div class="shtt"><h2>${esc(exName(id))}</h2><p class="muted small">${esc(GN[x.g] || '')} · ${esc(EQ[x.eq] || '')} · ${esc(TYPES[t])}</p></div>${xBtn}`, b: body,
-    f: `<button class="btn ghost${hidden ? '' : ' danger'}" data-a="exHide">${hidden ? 'Volver a mostrar' : 'No está en mi gimnasio'}</button>${custom ? '<button class="btn ghost danger" data-a="exDel">Borrar</button>' : ''}<button class="btn pri" data-a="shClose">Hecho</button>`};
+    f: `<button class="btn ghost${hidden ? '' : ' danger'}" data-a="exHide">${hidden ? 'Volver a mostrar' : cx ? 'Ocultar de la lista' : 'No está en mi gimnasio'}</button>${custom ? '<button class="btn ghost danger" data-a="exDel">Borrar</button>' : ''}<button class="btn pri" data-a="shClose">Hecho</button>`};
 }
 A.exOpen = t => exSheet(t.dataset.id);
 FI.exmCur = (t, ev, o) => { const v = num(t.value), m = exm(o.id); if (Number.isFinite(v)) { m.cur = Math.round(v * 100) / 100; m.d = ds(); } else delete m.cur; touchS(); };
@@ -1468,7 +1491,7 @@ function routineView(id){
     const blocks = gs.map(g => [GN[g], r.ex.filter(e => (exGet(e.id) || {}).g === g)]);
     if (other.length) blocks.push(['Otros', other]);
     return {h: `<div class="shtt"><h2>${esc(r.n)}</h2><p class="muted small">${plural(r.ex.length, 'ejercicio')} · ${plural(sets, 'serie')} · unos ${estMin(r)} min</p></div>${xBtn}`,
-      b: `<div class="rvhero"><div class="rvmaps">${bodySvg('F', st)}${bodySvg('B', st)}</div><div class="gchips">${gs.map(gchip).join('')}</div></div>${blocks.map(([gl, list]) => `<section><h2 class="sl">${esc(gl)}</h2>${list.map(e => `<button class="exrow" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small>${e.sets} × ${esc(e.reps || '—')}${exType(e.id) === 't' ? ' s' : ''} · descanso ${e.rest ? mmss(e.rest) : 'sin temporizador'}</small></span>${ic('right')}</button>`).join('')}</section>`).join('')}`,
+      b: `<div class="rvhero"><div class="rvmaps">${bodySvg('F', st)}${bodySvg('B', st)}</div><div class="gchips">${gs.map(gchip).join('')}</div></div>${blocks.map(([gl, list]) => `<section><h2 class="sl">${esc(gl)}</h2>${list.map(e => `<button class="exrow" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small>${/^\s*fallo\s*$/i.test(e.reps || '') ? `${e.sets} series al fallo` : `${e.sets} × ${esc(e.reps || '—')}${exType(e.id) === 't' ? ' s' : ''}`} · descanso ${e.rest ? mmss(e.rest) : 'sin temporizador'}</small></span>${ic('right')}</button>`).join('')}</section>`).join('')}`,
       f: '<button class="btn sec" data-a="rvEdit">Editar</button><button class="btn acc" data-a="rvStart">Empezar</button>'};
   }});
 }
@@ -1509,7 +1532,7 @@ const SECTIONS = [
 function gsearchSheet(){
   if (SH.find(x => x.kind === 'gs')) return;
   openSheet({kind: 'gs', cls: 'tall', st: {q: ''}, render: o => ({h: `<h2>Buscar</h2>${xBtn}`,
-    b: `<div class="sbox big">${ic('search')}<input class="in" data-f="gsQ" placeholder="Ejercicio, máquina, rutina, alimento o sección" value="${esc(o.st.q)}" autocomplete="off" enterkeyhint="search" aria-label="Buscar en la app" autofocus></div><div id="gsList">${gsList(o)}</div>`})});
+    b: `<div class="sbox big">${ic('search')}<input class="in" data-f="gsQ" placeholder="${modeOf() === 'c' ? 'Ejercicio, rutina, alimento o sección' : 'Ejercicio, máquina, rutina, alimento o sección'}" value="${esc(o.st.q)}" autocomplete="off" enterkeyhint="search" aria-label="Buscar en la app" autofocus></div><div id="gsList">${gsList(o)}</div>`})});
 }
 function gsList(o){
   const q = o.st.q.trim(), tk = toks(q); o.res = [];
@@ -1521,14 +1544,14 @@ function gsList(o){
   let h = '';
   const sec = secs.filter(s => tk.every(t => norm(s.t + ' ' + s.k).includes(t)));
   if (sec.length) h += '<h2 class="sl">Secciones y herramientas</h2>' + sec.slice(0, 6).map(s => row(add(s.fn), s.t, '', lic(s.ic))).join('');
-  const used = new Set(routines().flatMap(r => r.ex.map(e => e.id)));
+  const used = new Set(routinesV().flatMap(r => r.ex.map(e => e.id)));
   const rank = e => { const n = norm(exName(e.id)); return (n.startsWith(tk[0]) ? 0 : tk.every(t => n.includes(t)) ? 2 : 4) + (used.has(e.id) ? 0 : 1); };
   const exAll = allEx().filter(e => !S.hid.includes(e.id) && tk.every(t => norm(exName(e.id) + ' ' + e.n + ' ' + EQ[e.eq] + ' ' + GN[e.g] + ' ' + (e.kw || '')).includes(t)))
     .sort((a, b) => rank(a) - rank(b) || gOrder[a.g] - gOrder[b.g] || exName(a.id).localeCompare(exName(b.id), 'es'));
   const exs = exAll.slice(0, 10);
-  if (exs.length) h += '<h2 class="sl">Ejercicios y máquinas</h2>' + exs.map(e => row(add(() => exSheet(e.id)), exName(e.id), `${GN[e.g]} · ${EQ[e.eq]}${used.has(e.id) ? ' · en tus rutinas' : ''}`, exThumb(e.id))).join('')
-    + (exAll.length > exs.length ? row(add(() => { MQ.q = q; MQ.g = 'all'; MQ.hid = false; go('maquinas'); }), `Ver los ${exAll.length} ejercicios`, 'en Máquinas', lic('dumb')) : '');
-  const rs = routines().filter(r => tk.every(t => norm(r.n + ' ' + r.ex.map(e => exName(e.id)).join(' ')).includes(t))).slice(0, 5);
+  if (exs.length) h += `<h2 class="sl">${modeOf() === 'c' ? 'Ejercicios' : 'Ejercicios y máquinas'}</h2>` + exs.map(e => row(add(() => exSheet(e.id)), exName(e.id), `${GN[e.g]} · ${EQ[e.eq]}${used.has(e.id) ? ' · en tus rutinas' : ''}`, exThumb(e.id))).join('')
+    + (exAll.length > exs.length ? row(add(() => { MQ.q = q; MQ.g = 'all'; MQ.hid = false; go('maquinas'); }), `Ver los ${exAll.length} ejercicios`, `en ${TITLES.maquinas}`, lic('dumb')) : '');
+  const rs = routinesV().filter(r => tk.every(t => norm(r.n + ' ' + r.ex.map(e => exName(e.id)).join(' ')).includes(t))).slice(0, 5);
   if (rs.length) h += '<h2 class="sl">Rutinas</h2>' + rs.map(r => row(add(() => routineView(r.id)), r.n, plural(r.ex.length, 'ejercicio'), lic('list'))).join('');
   const fs = foodSearch(q).slice(0, 6);
   if (fs.length) h += '<h2 class="sl">Alimentos</h2>' + fs.map(f => { const r = rate(f); return row(add(() => foodSheet({f, date: NV.date})), f.n, `${n0(f.k)} kcal por 100 ${unitOf(f)} · ${VT[r.v]}`, `<span class="gsic"><span class="vd v-${r.v}"></span></span>`); }).join('');
@@ -2399,7 +2422,7 @@ const profOk = () => { const p = S.prof; return num(p.age) > 0 && num(p.h) > 0 &
 function maybeOnboard(){
   if (profOk() || S.set.onb || privNeed()) return;
   const lg = $('#login'); if (lg && !lg.hidden) return;
-  OB.step = 1; showOnb();
+  OB.step = 0; showOnb();
 }
 function showOnb(){
   let el = $('#onb');
@@ -2411,14 +2434,17 @@ const OBJ_IC = {vol: 'dumb', def: 'fire', mant: 'scale'};
 const OBJ_TX = {vol: 'Más fuerza y músculo con un pequeño superávit', def: 'Bajar grasa conservando el músculo', mant: 'Comer lo que gastas'};
 function renderOnb(){
   const el = $('#onb'); if (!el) return;
-  const p = S.prof, s1 = OB.step === 1, list = INTS[p.obj] || [], cur = intOf(p);
+  const p = S.prof, s0 = OB.step === 0, s1 = OB.step === 1, list = INTS[p.obj] || [], cur = intOf(p);
   el.innerHTML = `<div class="obin">
-   <div class="obtop"><span class="obdots" aria-label="Paso ${OB.step} de 2"><i class="on"></i><i class="${s1 ? '' : 'on'}"></i></span><button class="link" data-a="obSkip">Más tarde</button></div>
-   ${s1 ? `<h1>Cuéntame sobre ti</h1><p class="lgsub">Con tu peso y tu estatura calculo tus calorías y tus macros. Puedes cambiarlo cuando quieras en Ajustes.</p>
+   <div class="obtop"><span class="obdots" aria-label="Paso ${OB.step + 1} de 3"><i class="on"></i><i class="${OB.step >= 1 ? 'on' : ''}"></i><i class="${OB.step >= 2 ? 'on' : ''}"></i></span><button class="link" data-a="obSkip">Más tarde</button></div>
+   ${s0 ? `<h1>¿Cómo entrenas?</h1><p class="lgsub">Según lo que elijas verás unos ejercicios, rutinas y herramientas u otros. Puedes cambiarlo cuando quieras en Ajustes.</p>
+   <div class="obcards">${MODES.map(([v, l, d]) => `<button class="obcard" data-a="obMode" data-v="${v}" aria-pressed="${modeOf() === v}">${ic(MODE_IC[v])}<span><b>${l}</b><small>${d}</small></span></button>`).join('')}</div>
+   <button class="btn pri big" data-a="obMode0">Siguiente</button>`
+   : s1 ? `<h1>Cuéntame sobre ti</h1><p class="lgsub">Con tu peso y tu estatura calculo tus calorías y tus macros. Puedes cambiarlo cuando quieras en Ajustes.</p>
    <div class="seg" role="group" aria-label="Unidades"><button data-a="obUnits" data-u="met" aria-pressed="${!IMP()}">kg · cm</button><button data-a="obUnits" data-u="imp" aria-pressed="${IMP()}">lb · ft · in</button></div>
    ${profFields('obf')}
    ${OB.err ? `<p class="err">${esc(OB.err)}</p>` : ''}
-   <button class="btn pri big" data-a="obNext">Siguiente</button>`
+   <button class="btn pri big" data-a="obNext">Siguiente</button><button class="link" data-a="obBack0">Atrás</button>`
    : `<h1>¿Cuál es tu objetivo?</h1><p class="lgsub">Según el objetivo sumo o resto calorías a tu gasto diario y reparto los macros.</p>
    <div class="obcards">${OBJS.map(([v, l]) => `<button class="obcard" data-a="obObj" data-v="${v}" aria-pressed="${p.obj === v}">${ic(OBJ_IC[v])}<span><b>${l}</b><small>${OBJ_TX[v]}</small></span></button>`).join('')}</div>
    ${list.length ? `<h3 class="obh">${p.obj === 'vol' ? 'Superávit' : 'Déficit'}</h3><div class="units">${list.map(([v, l, x]) => `<button class="chip" data-a="obInt" data-v="${v}" aria-pressed="${cur && cur[0] === v}">${l} ${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %</button>`).join('')}</div>${cur && cur[3] ? '<p class="note obwarn">Un déficit tan grande no es recomendable: cuesta mantenerlo y se pierde músculo.</p>' : ''}` : ''}
@@ -2436,6 +2462,9 @@ A.obNext = () => {
   OB.step = 2; renderOnb(); const el = $('#onb'); if (el) el.scrollTop = 0;
 };
 A.obBack = () => { OB.step = 1; renderOnb(); };
+A.obBack0 = () => { OB.step = 0; OB.err = ''; renderOnb(); };
+A.obMode = t => { setMode(t.dataset.v, 1); renderOnb(); };
+A.obMode0 = () => { if (!S.set.mode) setMode('g', 1); OB.step = 1; renderOnb(); const el = $('#onb'); if (el) el.scrollTop = 0; };
 A.obObj = t => { S.prof.obj = t.dataset.v; S.prof.int = INT0[t.dataset.v] || ''; touchS(); renderOnb(); };
 A.obInt = t => { S.prof.int = t.dataset.v; touchS(); renderOnb(); };
 A.obAct = t => { S.prof.act = +t.dataset.v; touchS(); renderOnb(); };
@@ -2541,14 +2570,15 @@ function vAjustesNova(){
   return `${jump([['cuenta', 'Cuenta'], ['perfil', 'Perfil'], ['avisos', 'Avisos'], ['aj-ent', 'Entreno'], ['aj-nut', 'Nutrición'], ['datos', 'Datos']])}<div class="set" style="display:flex;flex-direction:column;gap:14px">
   ${accountCard()}${profCard()}${avCard()}
   <section class="card" id="aj-ent"><h2 class="sl">Entreno</h2>
+   <label class="row">Cómo entrenas<select class="in" data-f="sMode">${MODES.map(([v, l]) => `<option value="${v}"${modeOf() === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
    <label class="row">Descanso por defecto<select class="in" data-f="sRest">${restOpts(s.rest)}</select></label>
    <label class="row">Sonido al acabar el descanso<input type="checkbox" data-f="sB" data-k="sound"${s.sound ? ' checked' : ''}></label>
    <label class="row">Vibración<input type="checkbox" data-f="sB" data-k="vib"${s.vib ? ' checked' : ''}></label>
    <label class="row">Pantalla encendida durante el entreno<input type="checkbox" data-f="sB" data-k="wake"${s.wake ? ' checked' : ''}></label>
    <label class="row">Calentamiento antes de cada rutina<input type="checkbox" data-f="sB" data-k="wup"${s.wup !== false ? ' checked' : ''}></label>
-   <label class="row">Barra olímpica<select class="in" data-f="sBar">${[20, 15, 10].map(v => `<option value="${v}"${+s.bar === v ? ' selected' : ''}>${v} kg</option>`).join('')}</select></label>
+   ${modeOf() === 'c' ? '' : `<label class="row">Barra olímpica<select class="in" data-f="sBar">${[20, 15, 10].map(v => `<option value="${v}"${+s.bar === v ? ' selected' : ''}>${v} kg</option>`).join('')}</select></label>`}
    <div class="btns"><button class="btn sec" data-a="testBeep">${ic('timer')} Probar el aviso del descanso</button></div>
-   <p class="note">El aviso del descanso suena y vibra con la app abierta. Si bloqueas el móvil, al volver verás el tiempo real.</p></section>
+   <p class="note">«Cómo entrenas» cambia los ejercicios, las rutinas y las herramientas que ves; no borra nada. El aviso del descanso suena y vibra con la app abierta. Si bloqueas el móvil, al volver verás el tiempo real.</p></section>
   <section class="card" id="aj-nut"><h2 class="sl">Nutrición</h2>
    <label class="row">Objetivo de agua (ml)<input class="in" inputmode="numeric" data-f="sNum" data-k="water" value="${esc(s.water)}"></label>
    <label class="row">Dosis de creatina (g)<input class="in" inputmode="decimal" data-f="sNum" data-k="crea" value="${esc(ins(s.crea))}"></label>
@@ -3080,7 +3110,8 @@ const RK_STD = {
   calfmach: [[44, 82, 134, 198, 271], [21, 47, 84, 133, 190]], seatcalf: [[28, 53, 88, 132, 181], [14, 34, 63, 102, 147]], cablecrunch: [[24, 41, 65, 94, 126], [15, 29, 47, 70, 95]]
 };
 /* En peso corporal las tablas van en repeticiones */
-const RK_REPS = {pullup: [[1, 7, 13.5, 21.5, 29.5], [0.2, 0.8, 6, 12, 19.5]], dips: [[3, 10, 20, 31.5, 43], [0.3, 1, 9, 18.5, 29.5]], hlr: [[1, 8.5, 17, 28, 39.5], [0.3, 7, 14, 23.5, 33.5]]};
+const RK_REPS = {pullup: [[1, 7, 13.5, 21.5, 29.5], [0.2, 0.8, 6, 12, 19.5]], dips: [[3, 10, 20, 31.5, 43], [0.3, 1, 9, 18.5, 29.5]], hlr: [[1, 8.5, 17, 28, 39.5], [0.3, 7, 14, 23.5, 33.5]],
+  pushup: [[5.5, 20, 39.5, 62, 86.5], [0.5, 7, 18, 31.5, 47]], chinup: [[1, 7.5, 14, 21.5, 29.5], [0.3, 1, 6.5, 11, 17]], bwsquat: [[3, 24.5, 55, 92, 134], [0.5, 12.5, 40, 74.5, 114]]};
 /* Cómo crecen las tablas con el peso corporal (ajustado a las filas de 50 a 110 kg del press banca) */
 const RK_EXP = [[1.27, 1.07, 0.97, 0.84, 0.76], [1.3, 1.0, 0.8, 0.67, 0.58]];
 /* ejercicio: [tabla, factor, aproximada, grupos que puntúa] */
@@ -3094,8 +3125,46 @@ const RK_MAP = {
   tcu: ['ropepd'], tba: ['pushdown'], tov: ['cableohext'], teu: ['dbtriext', 0.55, 1], pfr: ['skull'], pfm: ['skull', 0.4, 1], tfm: ['dipmach'], tex: ['machtri'], pce: ['closebench', 1, 0, ['triceps', 'pecho']],
   sen: ['squat'], smp: ['smithsq'], hac: ['hack'], pen: ['hack', 0.9, 1], pre: ['legpress'], prh: ['hlegpress'], ext: ['legext'], zan: ['dblunge'], bul: ['bulgarian'], gob: ['goblet'],
   cft: ['lyingcurl'], cfs: ['seatedcurl'], pmr: ['rdl'], htb: ['hipthrust'], htm: ['hipthrust', 0.9, 1], abd: ['abduct'],
-  gpi: ['calfmach'], gse: ['seatcalf'], gpr: ['calfmach', 1.2, 1], crm: ['cablecrunch', 1, 1], crp: ['cablecrunch'], elc: ['hlr']
+  gpi: ['calfmach'], gse: ['seatcalf'], gpr: ['calfmach', 1.2, 1], crm: ['cablecrunch', 1, 1], crp: ['cablecrunch'], elc: ['hlr'],
+  /* calistenia: en las tablas de repeticiones el factor es la carga comparada con el ejercicio de la tabla;
+     en peso corporal con una tabla de kilos, la carga que mueves (fracción de tu peso) */
+  kfl: ['pushup', 1, 0, ['pecho', 'triceps']], kfr: ['pushup', 0.75, 1, ['pecho', 'triceps']], kfi: ['pushup', 0.65, 1, ['pecho', 'triceps']], kfp: ['pushup', 1.15, 1, ['pecho', 'triceps']],
+  kft: ['pushup', 1.05, 1, ['triceps', 'pecho']], kfa: ['pushup', 1.5, 1, ['pecho', 'triceps']], kfx: ['pushup', 1.15, 1, ['pecho', 'triceps']], kf1: ['pushup', 2, 1, ['pecho', 'triceps']],
+  kfe: ['dips', 0.6, 1, ['triceps']], kfk: ['ohp', 0.5, 1, ['hombro']], khp: ['ohp', 0.85, 1, ['hombro']],
+  kds: ['chinup', 1, 0, ['espalda', 'biceps']], kdn: ['pullup', 1, 1, ['espalda']], kdg: ['pullup', 0.6, 1, ['espalda']], kap: ['bbrow', 0.6, 1, ['espalda']], kas: ['bbrow', 0.6, 1, ['espalda']],
+  ksq: ['bwsquat', 1, 0, ['cuad']], kps: ['squat', 1.3, 1, ['cuad']], krt: ['hlr', 0.5, 1, ['core']]
 };
+/* habilidades y aguantes: no hay tablas oficiales, así que es una escala propia y orientativa
+   [segundos o repeticiones, nivel] (nivel 0 = Hierro III … 6 = Élite) */
+const RK_SK = {
+  kpi: {g: ['hab'], bp: [[15, 0.5], [30, 1], [60, 2], [120, 2.67]]}, kpl: {g: ['hab'], bp: [[2, 2], [10, 3], [30, 4], [60, 5], [120, 6]]},
+  khp: {g: ['hab'], bp: [[1, 3], [5, 4], [10, 5], [20, 6]]}, kpn: {g: ['hab'], bp: [[10, 1], [30, 2], [60, 2.67]]}, ktp: {g: ['hab'], bp: [[3, 3], [10, 3.67], [20, 4.33], [30, 5]]},
+  klt: {g: ['hab'], bp: [[3, 2], [10, 2.67], [20, 3.33], [30, 4]]}, klf: {g: ['hab'], bp: [[1, 4.33], [5, 5], [10, 5.67], [20, 6]]},
+  kmu: {g: ['hab'], bp: [[1, 3], [3, 3.67], [5, 4.33], [10, 5.33], [15, 6]]}, kf1: {g: ['hab'], bp: [[1, 3], [3, 3.67], [5, 4.33], [10, 5.33], [20, 6]]},
+  kps: {g: ['hab'], bp: [[1, 2], [5, 2.67], [10, 3.33], [20, 4]]}, kls: {g: ['hab', 'core'], bp: [[5, 1], [10, 1.67], [20, 2.67], [30, 3.33], [60, 5]]},
+  kdf: {g: ['hab', 'core'], bp: [[1, 2.33], [3, 3], [5, 3.67], [10, 4.67], [15, 5.67]]}, khh: {g: ['core'], bp: [[15, 1], [30, 2], [60, 3], [90, 4], [120, 5], [180, 6]]},
+  kns: {g: ['isq'], bp: [[1, 2], [3, 2.67], [5, 3.33], [8, 4], [12, 5], [20, 6]]}, kgp: {g: ['gemelo'], bp: [[10, 1], [20, 2], [25, 3], [35, 4], [45, 5], [60, 6]]}
+};
+function rkSkL(v, bp){
+  if (!(v > 0)) return 0;
+  if (v <= bp[0][0]) return bp[0][1] * v / bp[0][0];
+  for (let i = 1; i < bp.length; i++) if (v <= bp[i][0]) { const [v0, l0] = bp[i - 1], [v1, l1] = bp[i]; return l0 + (l1 - l0) * (v - v0) / (v1 - v0); }
+  return bp[bp.length - 1][1];
+}
+/* lo que hace falta para llegar a un nivel (null si esta habilidad no llega) */
+function rkSkV(L, bp){
+  if (L <= bp[0][1]) return bp[0][0] * L / (bp[0][1] || 1);
+  for (let i = 1; i < bp.length; i++) if (L <= bp[i][1] + 1e-9) { const [v0, l0] = bp[i - 1], [v1, l1] = bp[i]; return v0 + (v1 - v0) * (L - l0) / ((l1 - l0) || 1); }
+  return null;
+}
+function rkSkBest(id, since){
+  const t = exType(id), out = {v: 0, set: null, w: null};
+  for (const {w, e} of exSessions(id)) {
+    if (w.start < since) break;
+    for (const s of e.sets) { if (s.t === 'w') continue; const v = t === 't' ? +s.s || 0 : +s.r || 0; if (v > out.v) { out.v = v; out.set = s; out.w = w; } }
+  }
+  return out;
+}
 const RK_SRC = {pullup: 'dominadas', dips: 'fondos', hlr: 'elevaciones de piernas'};
 const rkIdx = L => L >= 6 ? 18 : clamp(Math.floor(L * 3 + 1e-9), 0, 17);
 const rkTier = i => Math.min(6, Math.floor(i / 3));
@@ -3119,7 +3188,7 @@ function rkLevel(v, T){
 }
 function rkValFor(L, T){ const b = rkBounds(T); if (L >= 6) return b[6]; const i = Math.floor(L), f = L - i; return b[i] + (b[i + 1] - b[i]) * f; }
 /* mejor serie de los últimos 6 meses: 1RM estimado (las series de más de 15 repeticiones cuentan como de 15) */
-function rkBest(id, since, bw){
+function rkBest(id, since, bw, mul = 1, abs = false){
   const t = exType(id), out = {v: 0, set: null, w: null, e1: 0};
   for (const {w, e} of exSessions(id)) {
     if (w.start < since) break;
@@ -3128,8 +3197,9 @@ function rkBest(id, since, bw){
       const r = +s.r || 0; if (r < 1) continue;
       let v = 0, kg = +s.kg || 0;
       if (t === 'w') { if (!(kg > 0)) continue; v = e1(kg, Math.min(r, 15)); }
-      else if (t === 'bw') v = (bw + kg) * (1 + r / 30) / bw;
-      else if (t === 'as') v = Math.max(0, bw - kg) * (1 + r / 30) / bw;
+      else if (abs) v = mul * (t === 'as' ? Math.max(0, bw - kg) : bw + kg) * (1 + Math.min(r, 15) / 30);
+      else if (t === 'bw') v = mul * (bw + kg) * (1 + r / 30) / bw;
+      else if (t === 'as') v = mul * Math.max(0, bw - kg) * (1 + r / 30) / bw;
       if (v > out.v) { out.v = v; out.set = s; out.w = w; }
     }
   }
@@ -3141,13 +3211,20 @@ function rkCompute(){
   const since = Date.now() - 183 * 864e5, G = {};
   for (const id in RK_MAP) {
     const x = LIBM[id]; if (!x) continue;
-    const [key, m = 1, ap = 0, gs] = RK_MAP[id], reps = !!RK_REPS[key];
-    const b = rkBest(id, since, bw); if (!(b.v > 0)) continue;
-    const T = rkThr(key, bw, fem).map(v => reps ? v : v * m);
+    const [key, m = 1, ap = 0, gs] = RK_MAP[id], reps = !!RK_REPS[key], abs = !reps && x.t !== 'w';
+    const b = rkBest(id, since, bw, reps || abs ? m : 1, abs); if (!(b.v > 0)) continue;
+    const T = rkThr(key, bw, fem).map(v => reps || abs ? v : v * m);
     const L = rkLevel(b.v, T);
-    for (const g of gs || [x.g]) (G[g] = G[g] || []).push({id, L, v: b.v, set: b.set, w: b.w, T, key, ap, reps, t: x.t});
+    for (const g of gs || [x.g]) (G[g] = G[g] || []).push({id, L, v: b.v, set: b.set, w: b.w, T, key, ap, reps, abs, mul: m, t: x.t});
   }
-  const groups = RK_G.map(g => { const list = (G[g] || []).sort((a, b) => b.L - a.L); return {g, list, L: list.length ? list[0].L : null}; });
+  const cal = isCalM();
+  for (const id in RK_SK) {
+    const x = LIBM[id]; if (!x) continue;
+    const {g: gs, bp} = RK_SK[id], b = rkSkBest(id, since); if (!(b.v > 0)) continue;
+    const L = rkSkL(b.v, bp);
+    for (const g of gs) if (g !== 'hab' || cal) (G[g] = G[g] || []).push({id, L, v: b.v, set: b.set, w: b.w, sk: bp, ap: 1, t: x.t});
+  }
+  const groups = (cal ? [...RK_G, 'hab'] : RK_G).map(g => { const list = (G[g] || []).sort((a, b) => b.L - a.L); return {g, list, L: list.length ? list[0].L : null}; });
   const have = groups.filter(x => x.L != null);
   return {bw, fem, groups, n: have.length, L: have.length ? have.reduce((a, x) => a + x.L, 0) / have.length : null};
 }
@@ -3184,7 +3261,7 @@ function rkSection(){
   const R = rkCompute();
   const head = `<div class="cardh"><h2 class="sl">Rangos de fuerza</h2><button class="link" data-a="rkInfo">Cómo funciona</button></div>`;
   if (R.nobw) return `<section class="card rkc" id="rangos">${head}<div class="rkempty">${rkBadge(0, 'dim')}<p>Apunta tu peso corporal y verás tu rango en cada grupo muscular, de Hierro a Élite. Los niveles dependen de lo que pesas.</p></div><div class="btns"><button class="btn sec" data-a="jump" data-t="bwc">Apuntar mi peso</button></div></section>`;
-  if (!R.n) return `<section class="card rkc" id="rangos">${head}<div class="rkempty">${rkBadge(0, 'dim')}<p>Haz algún entreno con peso y aquí verás tu rango en cada grupo muscular: Hierro, Bronce, Plata, Oro, Platino, Diamante y Élite.</p></div></section>`;
+  if (!R.n) return `<section class="card rkc" id="rangos">${head}<div class="rkempty">${rkBadge(0, 'dim')}<p>${isCalM() ? 'Haz algún entreno' : 'Haz algún entreno con peso'} y aquí verás tu rango en cada grupo muscular: Hierro, Bronce, Plata, Oro, Platino, Diamante y Élite.</p></div></section>`;
   if (!S.rk) { S.rk = rkSnap(R); touchS(); }
   const miss = R.groups.filter(x => x.L == null).map(x => GN[x.g] || x.g);
   const gi = rkIdx(R.L), rows = R.groups.filter(x => x.L != null).map(x => {
@@ -3194,15 +3271,20 @@ function rkSection(){
   const st = rkStyle(R);
   return `<section class="card rkc" id="rangos">${head}
    <div class="rkmain">${rkBadge(gi, 'big')}<div class="rkmt"><span class="lab">Rango general</span><b class="rkname" style="color:${RK_T[rkTier(gi)][1]}">${rkName(gi)}</b>${rkBar(R.L, gi)}<small class="muted">${gi >= 18 ? 'Lo más alto. Enhorabuena.' : rkNext(R.L)}</small></div><div class="rkmaps">${bodySvg('F', st)}${bodySvg('B', st)}</div></div>
-   <div class="rklist">${rows}</div>${miss.length ? `<p class="rkmiss">Sin rango todavía: ${esc(miss.join(', '))}. Haz algún ejercicio con peso de ${miss.length === 1 ? 'ese grupo' : 'esos grupos'}.</p>` : ''}
-   <p class="note">Orientativo: tu 1RM estimado de los últimos 6 meses comparado con las tablas de fuerza de StrengthLevel para ${esc(rkWho(R))}. <button class="link" data-a="rkProf">Cambiar perfil</button></p></section>`;
+   <div class="rklist">${rows}</div>${miss.length ? `<p class="rkmiss">Sin rango todavía: ${esc(miss.join(', '))}. Haz algún ejercicio ${isCalM() ? '' : 'con peso '}de ${miss.length === 1 ? 'ese grupo' : 'esos grupos'}.</p>` : ''}
+   <p class="note">${isCalM() ? `Orientativo: tus mejores series de los últimos 6 meses comparadas con las tablas de StrengthLevel para ${esc(rkWho(R))}. Las habilidades usan una escala propia.` : `Orientativo: tu 1RM estimado de los últimos 6 meses comparado con las tablas de fuerza de StrengthLevel para ${esc(rkWho(R))}.`} <button class="link" data-a="rkProf">Cambiar perfil</button></p></section>`;
 }
 /* ----- detalle de un grupo ----- */
 function rkSugg(x, Lt, bw){
+  if (x.sk) { const v = rkSkV(Lt, x.sk); if (v == null) return 'ya estás en lo más alto de esta habilidad; para subir más, prueba una más difícil'; const n = Math.max(1, Math.ceil(v - 1e-9)); return x.t === 't' ? `aguanta ${n} s` : `${plural(n, 'repetición', 'repeticiones')} seguidas`; }
   const need = rkValFor(Lt, x.T), inc = exInc(x.id);
+  if (x.abs) {
+    const sk = +(x.set && x.set.kg) || 0, r = Math.ceil(30 * (need / (x.mul * (bw + sk)) - 1) - 1e-9);
+    return r <= 15 ? `${plural(Math.max(1, r), 'repetición', 'repeticiones')} seguidas${sk > 0 ? ` con ${n1(sk)} kg de lastre` : ''}` : 'añade lastre o pasa a una variante más difícil';
+  }
   if (x.reps) {
     const sk = x.t === 'as' ? +(x.set && x.set.kg) || 0 : x.t === 'bw' ? +(x.set && x.set.kg) || 0 : 0;
-    const load = x.t === 'as' ? Math.max(1, bw - sk) : bw + sk, r = Math.max(1, Math.ceil(30 * (need * bw / load - 1)));
+    const load = (x.t === 'as' ? Math.max(1, bw - sk) : bw + sk) * (x.mul || 1), r = Math.max(1, Math.ceil(30 * (need * bw / load - 1)));
     return x.t === 'as' ? `${plural(r, 'repetición', 'repeticiones')} con ${n1(sk)} kg de ayuda` : sk > 0 ? `${plural(r, 'repetición', 'repeticiones')} con ${n1(sk)} kg de lastre` : `${plural(r, 'repetición', 'repeticiones')} seguidas`;
   }
   const up = (r) => Math.ceil(need / (1 + r / 30) / inc - 1e-9) * inc;
@@ -3216,15 +3298,16 @@ function rkSheet(g){
     const i = rkIdx(x.L), top = x.list[0], st = {};
     for (const m of GMUS[o.g] || []) st[m] = rkCol(i);
     const nextL = i >= 18 ? null : (i + 1) / 3;
-    const row = y => { const j = rkIdx(y.L); return `<button class="rkex" data-a="exOpen" data-id="${esc(y.id)}">${rkBadge(j, 'sm')}<span class="rkt"><b>${esc(exName(y.id))}</b><small>${y.reps ? `${esc(fmtSet(y.set, y.t))}` : `1RM estimado ${n1(y.v)} kg · ${esc(fmtSet(y.set, 'w'))}`} · ${esc(daysAgo(y.w.start))}${y.ap ? ' · tabla aproximada' : ''}</small></span><span class="rkr"><b style="color:${RK_T[rkTier(j)][1]}">${rkName(j)}</b></span></button>`; };
-    const bnd = rkBounds(top.T), lad = [['Hierro', 0], ['Bronce', 1], ['Plata', 2], ['Oro', 3], ['Platino', 4], ['Diamante', 5], ['Élite', 6]];
-    const val = v => top.reps ? `${n0(Math.max(0, Math.round(30 * (v - 1))))} reps` : `${n1(v)} kg`;
+    const row = y => { const j = rkIdx(y.L); return `<button class="rkex" data-a="exOpen" data-id="${esc(y.id)}">${rkBadge(j, 'sm')}<span class="rkt"><b>${esc(exName(y.id))}</b><small>${y.reps || y.sk ? `${esc(fmtSet(y.set, y.t))}` : y.abs ? `${esc(fmtSet(y.set, y.t))} ≈ 1RM de ${n1(y.v)} kg` : `1RM estimado ${n1(y.v)} kg · ${esc(fmtSet(y.set, 'w'))}`} · ${esc(daysAgo(y.w.start))}${y.sk ? ' · escala orientativa' : y.ap ? ' · tabla aproximada' : ''}</small></span><span class="rkr"><b style="color:${RK_T[rkTier(j)][1]}">${rkName(j)}</b></span></button>`; };
+    const lad = [['Hierro', 0], ['Bronce', 1], ['Plata', 2], ['Oro', 3], ['Platino', 4], ['Diamante', 5], ['Élite', 6]];
+    const bnd = top.sk ? lad.map(([, k]) => rkSkV(k, top.sk)) : rkBounds(top.T);
+    const val = v => v == null ? '—' : top.sk ? (top.t === 't' ? `${n0(Math.ceil(v - 1e-9))} s` : `${n0(Math.max(1, Math.ceil(v - 1e-9)))} reps`) : top.reps ? `${n0(Math.max(0, Math.round(30 * (v / (top.mul || 1) - 1))))} reps` : `${n1(v)} kg`;
     return {h: `<div class="shtt"><h2>${esc(GN[o.g] || '')}</h2><p class="muted small">Rango de fuerza</p></div>${xBtn}`,
       b: `<div class="rkhero">${rkBadge(i, 'big pop')}<div class="rkmt"><b class="rkname" style="color:${RK_T[rkTier(i)][1]}">${rkName(i)}</b>${rkBar(x.L, i)}<small class="muted">${i >= 18 ? 'Lo más alto en este grupo.' : rkNext(x.L)}</small></div><div class="rkmaps sm">${bodySvg(pickView(GMUS[o.g]), st, vbFor(o.g))}</div></div>
       ${nextL != null ? `<section class="rkgoal"><h3>Para subir a ${rkName(i + 1)}</h3><p>En ${esc(exName(top.id))}: ${esc(rkSugg(top, nextL, R.bw))}.</p></section>` : ''}
       <section><h3>Lo que cuenta</h3><p class="note" style="margin:0 0 6px">El rango del grupo es el de tu mejor ejercicio. Toca uno para ver su ficha.</p>${x.list.map(row).join('')}</section>
-      <section><h3>Escalera en ${esc(exName(top.id))}</h3><table class="rkt2"><tr><th>Rango</th><th>${top.reps ? 'Repeticiones' : '1RM'} desde</th></tr>${lad.map(([n, k]) => `<tr class="${rkTier(i) === k ? 'on' : ''}"><td><span class="rkdot" style="background:${RK_T[k][3]}"></span>${n}</td><td>${k === 0 ? `menos de ${val(bnd[1])}` : val(bnd[k])}</td></tr>`).join('')}</table>
-      <p class="note">${top.reps ? 'Repeticiones seguidas con tu peso corporal.' : `Calculado para ${esc(rkWho(R))}.`}${top.ap ? ' La tabla de este ejercicio se ha estimado a partir de uno parecido.' : ''}</p></section>`,
+      <section><h3>Escalera en ${esc(exName(top.id))}</h3><table class="rkt2"><tr><th>Rango</th><th>${top.sk ? (top.t === 't' ? 'Segundos' : 'Repeticiones') : top.reps ? 'Repeticiones' : top.abs ? '1RM equivalente' : '1RM'} desde</th></tr>${lad.map(([n, k]) => `<tr class="${rkTier(i) === k ? 'on' : ''}"><td><span class="rkdot" style="background:${RK_T[k][3]}"></span>${n}</td><td>${k === 0 ? `menos de ${val(bnd[1])}` : val(bnd[k])}</td></tr>`).join('')}</table>
+      <p class="note">${top.sk ? 'Las habilidades no tienen tablas oficiales: es una escala orientativa basada en las progresiones típicas de calistenia.' : top.reps ? 'Repeticiones seguidas con tu peso corporal.' + (top.mul && top.mul !== 1 ? ' En esta variante cada repetición cuenta más o menos según lo que cuesta.' : '') : top.abs ? `Cada repetición con tu peso equivale a mover unos ${n0(top.mul * R.bw)} kg; las series de más de 15 cuentan como de 15. Calculado para ${esc(rkWho(R))}.` : `Calculado para ${esc(rkWho(R))}.`}${top.ap && !top.sk ? ' La tabla de este ejercicio se ha estimado a partir de uno parecido.' : ''}</p></section>`,
       f: '<button class="btn pri" data-a="shClose">Hecho</button>'};
   }});
 }
@@ -3237,6 +3320,9 @@ function rkInfoSheet(){
    <ul style="margin:6px 0 0;padding-left:20px"><li>Tomo tu mejor serie de los <b>últimos 6 meses</b> en cada ejercicio y calculo tu 1RM estimado (fórmula de Epley).</li>
    <li>Lo comparo con las <b>tablas de fuerza de StrengthLevel</b> para tu peso corporal y tu sexo. En las dominadas, los fondos y las elevaciones de piernas se cuentan repeticiones.</li>
    <li>El rango de un grupo es el de tu <b>mejor ejercicio</b> de ese grupo. El rango general es la media de tus grupos.</li></ul></section>
+   ${isCalM() ? `<section><h3>En calistenia</h3><ul style="margin:6px 0 0;padding-left:20px"><li>Las <b>flexiones, dominadas, dominadas supinas, fondos y sentadillas</b> se comparan con las tablas de repeticiones de StrengthLevel.</li>
+   <li>Las variantes cuentan según lo que cuestan: unas flexiones con rodillas valen menos que unas normales y unas arquero, más. Las repeticiones de <b>Extra</b> no cuentan.</li>
+   <li>Las <b>habilidades</b> (pino, front lever, plancha, muscle-up, L-sit…) tienen su propio rango, con una escala orientativa basada en las progresiones típicas.</li></ul></section>` : ''}
    <table class="rkt2"><tr><th>Nivel de la tabla</th><th>Rango</th></tr><tr><td>Por debajo de principiante</td><td>Hierro</td></tr><tr><td>Principiante</td><td>Bronce</td></tr><tr><td>Novato</td><td>Plata</td></tr><tr><td>Intermedio</td><td>Oro</td></tr><tr><td>Entre intermedio y avanzado</td><td>Platino</td></tr><tr><td>Avanzado</td><td>Diamante</td></tr><tr><td>Élite</td><td>Élite</td></tr></table>
    <section><h3>Tenlo en cuenta</h3>
    <ul style="margin:6px 0 0;padding-left:20px"><li>Es <b>orientativo</b>. Las máquinas cambian mucho de un gimnasio a otro, así que úsalo para ver tu progreso, no para compararte con nadie.</li>
@@ -3420,9 +3506,11 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
   P.pulldown = v => {
     if (v.m === 'pull' || v.m === 'assist') {
       const as = v.m === 'assist', lg = as ? {ab: 4, fw: 0, eab: 0, efw: 88} : {ab: 5, fw: 0, eab: 4, efw: 50};
-      const k0 = {x: 120, y: 116, ar: {h: [154, 26], b: -1}, lr: lg}, k1 = {x: 120, y: 78, ar: {h: [154, 26], b: -1}, lr: lg};
-      return {v: 'F', ...rep(k0, k1, {up: 1100, dn: 1700}), st: ln([56, 26], [184, 26], 4.5, C.hd) + post([60, 26], [60, GY], 4) + post([180, 26], [180, GY], 4),
-        bk: as ? J => { const k = J.lg[1].E[1] + 7; return post([120, k], [120, GY], 5) + pad([94, k], [146, k], 8); } : null, cap: 'Sube en 1 s · baja en 2 s hasta estirar'};
+      const hx = 120 + (v.w || 34), k0 = {x: 120, y: 116, ar: {h: [hx, 26], b: -1}, lr: lg}, k1 = {x: 120, y: 78, ar: {h: [hx, 26], b: -1}, lr: lg};
+      const band = J => { const a = J.lg[0].E, b = J.lg[1].E, c = '#d9822b'; return ln([112, 28], va(a, [0, 3]), 3, c) + ln([128, 28], va(b, [0, 3]), 3, c) + ln(va(a, [0, 3]), va(b, [0, 3]), 3, c); };
+      return {v: 'F', ...rep(k0, k1, v.neg ? {up: 500, top: 400, dn: 3200, bot: 500} : {up: 1100, dn: 1700}), st: ln([56, 26], [184, 26], 4.5, C.hd) + post([60, 26], [60, GY], 4) + post([180, 26], [180, GY], 4),
+        bk: as ? J => { const k = J.lg[1].E[1] + 7; return post([120, k], [120, GY], 5) + pad([94, k], [146, k], 8); } : null, fg: v.band ? band : null,
+        cap: v.neg ? 'Sube de un salto y baja en 3-5 s' : v.band ? 'La goma te ayuda abajo · sube en 1 s y baja en 2 s' : 'Sube en 1 s · baja en 2 s hasta estirar'};
     }
     const b = FSEAT({y: 148, lr: {ab: 90, fw: 82, eab: 2, efw: 0}});
     if (v.m === 'uni') {
@@ -3631,7 +3719,8 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     if (v.m === 'bul') {
       const b = {t: -86, a1: {u: 93, f: 91}, l1: {k: [142, 183], ft: 8}, l2: {k: [62, 140], ft: 150}};
       const k0 = {...b, x: 110, y: 119}, k1 = {...b, x: 104, y: 146};
-      return {v: 'S', k: [k0, k1, k1, k0], d: [1500, 300, 1100, 400], st: bench(26, 74, 152), fg: J => dbE(J.a1.W, 7), cap: 'Baja en 2 s · sube en 1 s'};
+      if (v.bw) { k0.a1 = {q: [-2, -27], b: -1}; k1.a1 = {q: [-2, -27], b: -1}; }
+      return {v: 'S', k: [k0, k1, k1, k0], d: [1500, 300, 1100, 400], st: bench(26, 74, 152), fg: v.bw ? null : J => dbE(J.a1.W, 7), cap: 'Baja en 2 s · sube en 1 s'};
     }
     const bw = v.m === 'bw', b = {t: -88, a1: bw ? {q: [-2, -27], b: -1} : {u: 93, f: 91}, l1: {k: [148, 183], ft: 8}, l2: {k: [84, 178], ft: 45}};
     const k0 = {...b, x: 118, y: 120}, k1 = {...b, x: 114, y: 146};
@@ -3686,9 +3775,9 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     const k0 = {...b, t: -96, t2: -96}, k1 = {...b, t: -86, t2: -34, hd: 14};
     return {v: 'S', ...rep(k0, k1), st: seat(76, 116, 156, 96) + pad([84, 150], [80, 108], 10), bk: J => lever([66, 98], J.a1.W, 5), cap: 'Enrolla en 1 s · vuelve en 2 s'};
   };
-  P.legraise = () => {
+  P.legraise = v => {
     const b = {x: 120, y: 105.5, a1: {h: [121, 14], b: -1}};
-    const k0 = {...b, t: -90, l1: {u: 92, s: 92}}, k1 = {...b, t: -97, l1: {u: -6, s: -6}};
+    const k0 = {...b, t: -90, l1: {u: 92, s: 92}}, k1 = v.knee ? {...b, t: -96, l1: {u: -8, s: 84}} : {...b, t: -97, l1: {u: -6, s: -6}};
     return {v: 'S', ...rep(k0, k1, {up: 1100, dn: 1700}), st: ln([76, 14], [164, 14], 4.5, C.hd) + post([80, 14], [80, GY], 4) + post([160, 14], [160, GY], 4), hi: ['tl', 'th'], cap: 'Sube en 1 s · baja en 2 s sin balanceo'};
   };
   P.rollout = () => {
@@ -3705,11 +3794,11 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     return {v: 'F', ...rep(k0, k1), st: post([30, 6], [30, GY], 6), bk: J => cab(J.ar[1].W, [36, 18]), hi: ['tl'], cap: 'Gira en 1 s · vuelve en 2 s'};
   };
   /* -- cardio -- */
-  P.run = () => {
+  P.run = v => {
     const A = {u: 122, f: 58}, B = {u: 92, f: 6}, Cf = {u: 60, f: -30};
     const fr = (y, l1, l2, a1, a2) => ({x: 116, y, t: -82, hd: 4, l1, l2, a1, a2});
     const k = [fr(112, {u: 64, s: 100}, {u: 116, s: 150}, A, Cf), fr(109, {u: 92, s: 98}, {u: 34, s: 118}, B, B), fr(112, {u: 116, s: 150}, {u: 64, s: 100}, Cf, A), fr(109, {u: 34, s: 118}, {u: 92, s: 98}, B, B)];
-    return {v: 'S', ...cyc(k, 200), st: ln([54, 187], [196, 187], 7, C.fr2) + ln([194, 186], [206, 104], 4, C.fr) + ln([206, 104], [178, 100], 4, C.fr) + pad([198, 98], [214, 106], 7), hi: ['th', 'sh'], cap: 'Ritmo constante'};
+    return {v: 'S', ...cyc(k, 200), st: v.out ? '' : ln([54, 187], [196, 187], 7, C.fr2) + ln([194, 186], [206, 104], 4, C.fr) + ln([206, 104], [178, 100], 4, C.fr) + pad([198, 98], [214, 106], 7), hi: ['th', 'sh'], cap: v.out ? 'Ritmo cómodo, pasos cortos y ligeros' : 'Ritmo constante'};
   };
   P.ellip = () => {
     const k = [];
@@ -3785,6 +3874,194 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     const k0 = {...b, a1: {u: -90, f: -90}, l2: {u: -90, s: 0, ft: -80}}, k1 = {...b, a1: {u: -170, f: -174}, l2: {u: -8, s: -4, ft: -84}};
     return {v: 'S', ...rep(k0, k1, {up: 1100, top: 300, dn: 1100, bot: 300}), hi: ['tl'], cap: 'Brazo y pierna contrarios, sin despegar la espalda'};
   };
+  /* -- calistenia -- */
+  const BODY = L.tl + L.tu - 3.5, LEG = L.th + L.sh;
+  /* dónde queda el hombro y el cuello en una postura (para colocar manos con coordenadas absolutas) */
+  const shP = p => jS({...p, a1: p.a1 || {u: 90, f: 90}}).S;
+  const frameOf = p => { const J = jS({...p, a1: p.a1 || {u: 90, f: 90}}); return (f, u) => va(va(J.N, J.fr, f), J.up, u); };
+  /* plancha sobre las manos: tobillo A, hombro a la altura sy (sube/baja el cuerpo entero, recto) */
+  const plk = (A, sy, o = {}) => {
+    const th = Math.asin(clamp((A[1] - sy) / (LEG + BODY), -1, 1)) / DG, H = va(A, dv(-th), LEG);
+    return {x: H[0], y: H[1], t: -th, hd: o.hd ?? -2, l1: {u: 180 - th, s: 180 - th, ft: 88 - th}};
+  };
+  const withA = (p, a1, a2) => ({...p, a1, ...(a2 ? {a2} : {})});
+  const mat = (x1, x2) => ln([x1, GY - 0.5], [x2, GY - 0.5], 3, '#2a3039');
+  P.pushup = v => {
+    const m = v.m, Wy = 184;
+    if (m === 'knee') {
+      const K = [76, 181], mk = sy => { const th = Math.asin((K[1] - sy) / (L.th + BODY)) / DG, H = va(K, dv(-th), L.th); return {x: H[0], y: H[1], t: -th, hd: -2, l1: {u: 180 - th, s: 194, ft: 184}}; };
+      const t0 = mk(134), W = [shP(t0)[0], Wy], k0 = withA(t0, {h: W, b: -1}), k1 = withA(mk(163), {h: W, b: -1});
+      return {v: 'S', k: [k0, k1, k1, k0], d: [1600, 250, 800, 350], hi: ['tu', 'ua'], cap: 'Rodillas apoyadas · baja frenando y sube rápido'};
+    }
+    if (m === 'dec') {
+      const A = [44, 146], t0 = plk(A, 134), W = [shP(t0)[0] + 2, Wy], k0 = withA(t0, {h: W, b: -1}), k1 = withA(plk(A, 162), {h: W, b: -1});
+      return {v: 'S', k: [k0, k1, k1, k0], d: [1600, 250, 800, 350], st: bench(18, 70, 155), hi: ['tu', 'sd', 'ua'], cap: 'Pies en alto · baja frenando y sube rápido'};
+    }
+    const A = [40, 180], t0 = plk(A, m === 'one' ? 137 : 134), S0 = shP(t0);
+    const W = [S0[0] + (m === 'close' ? -7 : m === 'one' ? -3 : 0), Wy];
+    const mk = sy => { const p = plk(A, sy); return withA(p, {h: W, b: -1}, m === 'one' ? {h: va(shP(p), [-31, 3]), b: 1} : null); };
+    const k0 = mk(m === 'one' ? 137 : 134), k1 = mk(m === 'one' ? 158 : 163);
+    if (m === 'clap') {
+      const air = {...plk(A, 118), a1: {h: [S0[0] + 4, 158], b: -1}};
+      return {v: 'S', k: [k1, k0, air, k0], d: [300, 170, 190, 1100], hi: ['tu', 'ua'], cap: 'Empuja explosivo, despega las manos y aterriza suave'};
+    }
+    return {v: 'S', k: [k0, k1, k1, k0], d: [1600, 250, 800, 350], hi: m === 'close' ? ['ua', 'tu'] : ['tu', 'ua'],
+      cap: m === 'close' ? 'Manos juntas y codos pegados · baja frenando, sube rápido' : m === 'one' ? 'Pies abiertos y la otra mano a la espalda' : 'Baja frenando en 2 s · sube rápido'};
+  };
+  /* flexión arquero: vista desde arriba */
+  P.archer = () => {
+    const mk = s => ({x: 120 + s, y: 120, ar: {h: [171, 82], b: -1}, al: {h: [69, 82], b: 1}, lr: {ab: 3, fw: 0, eab: 3, efw: 0}, ll: {ab: 3, fw: 0, eab: 3, efw: 0}});
+    const c = mk(0), l = mk(-13), r = mk(13);
+    return {v: 'F', rot: -90, k: [c, l, c, r], d: [1400, 700, 1400, 700], st: pad([120, 22], [120, 194], 64), hi: ['tu', 'ua'], cap: 'Vista desde arriba · baja hacia una mano con el otro brazo estirado'};
+  };
+  P.pike = () => {
+    const W = [156, 184];
+    const mk = (H, t, hd) => ({x: H[0], y: H[1], t, hd, l1: {k: [96, 182], b: 1, ft: 4}, a1: {h: W, b: -1}});
+    const k0 = mk([100.6, 110.5], 53, 2), k1 = mk([136, 124.5], 62, -4);
+    return {v: 'S', k: [k0, k1, k1, k0], d: [1600, 250, 800, 350], hi: ['sd', 'ua'], cap: 'Cadera arriba · baja la cabeza por delante de las manos'};
+  };
+  /* pino: flexiones contra la pared, aguante en la pared y pino libre */
+  P.hs = v => {
+    const m = v.m, W = [152, 184];
+    const mk = (sy, sx, t, legs) => { const S = [sx, sy], H = hipS(S, t); return {x: H[0], y: H[1], t, hd: 0, l1: legs, a1: {h: W, b: -1}}; };
+    if (m === 'free') {
+      const L0 = {u: -90, s: -90, ft: -92}, L1 = {u: -86, s: -88, ft: -90};
+      const k0 = mk(134, 152, 90, L0), k1 = mk(134, 153, 92, L1), k2 = mk(134, 151, 88, {u: -93, s: -92, ft: -94});
+      return {v: 'S', k: [k0, k1, k0, k2], d: [900, 900, 900, 900], hi: ['sd', 'ua'], cap: 'Brazos estirados, cuerpo recto y aprieta los dedos para equilibrarte'};
+    }
+    const lg = a => ({u: a, s: a, ft: a}), wall = post([186, 0], [186, GY], 6);
+    if (m === 'wall') {
+      const k0 = mk(134, 154, 100, lg(-78)), k1 = mk(134.5, 154, 100.5, lg(-78.3));
+      return {v: 'S', k: [k0, k1], d: [1500, 1500], st: wall, hi: ['sd', 'ua'], cap: 'Brazos estirados y empuja el suelo · aguanta'};
+    }
+    const k0 = mk(134, 154, 100, lg(-78)), k1 = mk(157, 160, 106, lg(-84));
+    return {v: 'S', k: [k0, k1, k1, k0], d: [1700, 250, 900, 400], st: wall, hi: ['sd', 'ua'], cap: 'Baja la cabeza al suelo en 2 s y empuja'};
+  };
+  P.planche = v => {
+    if (v.m === 'tuck') {
+      const W = [136, 184], mk = (H, t, dy) => ({x: H[0], y: H[1] + dy, t, t2: t - 8, hd: 12, l1: {u: 48, s: 190, ft: 240}, a1: {h: W, b: 1}});
+      const k0 = mk([104, 127.5], 14, 0), k1 = mk([104, 127.5], 15, 1.2);
+      return {v: 'S', k: [k0, k1], d: [1400, 1400], hi: ['sd', 'tl'], cap: 'Brazos estirados, hombros por delante de las manos · aguanta'};
+    }
+    const W = [128, 184], lean = dx => { const sy = W[1] - Math.sqrt(49.6 * 49.6 - dx * dx), th = Math.asin((180 - sy) / (LEG + BODY)); return withA(plk([W[0] + dx - (LEG + BODY) * Math.cos(th), 180], sy), {h: W, b: 1}); };
+    const k0 = lean(21), k1 = lean(13);
+    return {v: 'S', k: [k1, k0, k0, k1], d: [1400, 1600, 1400, 600], hi: ['sd', 'tu'], cap: 'Brazos estirados · lleva los hombros por delante de las manos'};
+  };
+  /* colgado: aguante y escápulas (vista de frente) */
+  P.hang = v => {
+    const lg = {ab: 4, fw: 0, eab: 3, efw: 8};
+    const k0 = {x: 120, y: 123, sh: 7, ar: {h: [148, 26], b: -1}, lr: lg}, k1 = {x: 120, y: 116, sh: 0, ar: {h: [148, 26], b: -1}, lr: lg};
+    const bar = ln([62, 26], [178, 26], 4.5, C.hd) + post([66, 26], [66, GY], 4) + post([174, 26], [174, GY], 4);
+    if (v.m === 'scap') return {v: 'F', ...rep(k0, k1, {up: 800, top: 600, dn: 1000, bot: 400}), st: bar, hi: ['tu', 'nk'], cap: 'Brazos estirados: baja los hombros y vuelve despacio'};
+    return {v: 'F', k: [k0, {...k0, y: 123.6}], d: [1500, 1500], st: bar, hi: ['fa', 'tu'], cap: 'Cuelga relajado y respira'};
+  };
+  /* remo invertido (australianas) y curl de bíceps en barra baja: el pecho mira hacia arriba */
+  P.irow = v => {
+    const A = [198, 183], curl = v.m === 'curl', PT = 32;
+    const pose = ph => { const t = 180 + ph, H = va(A, dv(t), LEG); return {x: H[0], y: H[1], t, hd: curl ? 6 : 0, l1: {u: ph, s: ph, ft: ph - 74}}; };
+    const B = va(shP(pose(PT)), dv(270 + PT), 14).map(f1);
+    const dist = ph => { const S = shP(pose(ph)); return Math.hypot(S[0] - B[0], S[1] - B[1]); };
+    const solve = d => { let lo = 0, hi = PT; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (dist(mid) > d) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+    const p0 = pose(solve(49.5)), p1 = pose(curl ? PT - 7 : PT);
+    const k0 = withA(p0, {h: B, b: curl ? -1 : 1}), k1 = withA(p1, {h: B, b: curl ? -1 : 1});
+    return {v: 'S', k: [k0, k1, k1, k0], d: [900, 300, 1500, 300], st: ln([46, B[1]], [104, B[1]], 4.5, C.hd) + post([52, B[1]], [52, GY], 4) + post([98, B[1]], [98, GY], 4),
+      hi: curl ? ['ua'] : ['tu', 'ua'], cap: curl ? 'Dobla solo los codos · frente a la barra' : 'Pecho a la barra en 1 s · baja en 2 s'};
+  };
+  /* muscle-up: más pequeño para que quepa entero */
+  P.mup = () => {
+    const B = [116, 40], W = B;
+    const mk = (S, t, legs, b, hd = 0) => { const H = hipS(S, t); return {x: H[0], y: H[1], t, hd, l1: legs, a1: {h: W, b}}; };
+    const hang = mk([112, 89], -84, {u: 20, s: 100, ft: 40}, -1), pull = mk([104, 52], -76, {u: 46, s: 118, ft: 60}, -1, 8);
+    const turn = mk([124, 34], -58, {u: 70, s: 112, ft: 60}, 1, 18), dip = mk([126, 12], -80, {u: 74, s: 104, ft: 50}, 1, 6), top = mk([118, -10], -88, {u: 78, s: 96, ft: 40}, 1, 0);
+    return {v: 'S', sc: 0.8, k: [hang, pull, turn, dip, top, dip, turn, pull], d: [420, 220, 260, 420, 500, 500, 420, 900],
+      st: ln([70, B[1]], [176, B[1]], 4.5, C.hd) + post([74, B[1]], [74, GY], 4) + post([172, B[1]], [172, GY], 4), hi: ['tu', 'ua'], cap: 'Tira explosivo, pasa el pecho por encima y empuja'};
+  };
+  /* front lever: entra desde colgado, aguanta y vuelve */
+  P.lever = v => {
+    const B = [58, 22], S = [58, 70], tuck = v.m === 'tuck';
+    const mk = t => { const H = hipS(S, t), f = (t - 180) / 90; return {x: H[0], y: H[1], t, hd: 0, a1: {h: B, b: 1},
+      l1: tuck ? {u: t + 54 - 30 * f, s: t + 210 - 20 * f, ft: t + 200} : {u: t + 180 - 3 * f, s: t + 180 - 3 * f, ft: t + 270}}; };
+    const ks = [270, 246, 222, 200, 180].map(mk), hold = ks[4], h2 = {...hold, y: hold.y + 0.8};
+    return {v: 'S', k: [ks[0], ks[1], ks[2], ks[3], hold, h2, hold, ks[3], ks[2], ks[1]], d: [500, 260, 260, 260, 1000, 1000, 260, 260, 260, 500], e: 'lin',
+      st: ln([24, B[1]], [96, B[1]], 4.5, C.hd) + post([28, B[1]], [28, GY], 4), hi: ['tu', 'tl'], cap: tuck ? 'Rodillas al pecho, espalda horizontal y brazos estirados' : 'Cuerpo recto y horizontal, brazos estirados · aguanta'};
+  };
+  P.bdips = () => {
+    const W = [90, 135], A = [148, 180];
+    const mk = S => { const t = -86, H = hipS(S, t); return {x: H[0], y: H[1], t, hd: -4, l1: {k: A, b: -1, ft: -66}, a1: {h: W, b: -1}}; };
+    const k0 = mk([99, 87]), k1 = mk([101, 113]);
+    return {v: 'S', k: [k0, k1, k1, k0], d: [1500, 250, 900, 350], st: pad([34, 140], [92, 140], 9) + post([44, 144], [44, GY], 3.5) + post([82, 144], [82, GY], 3.5), hi: ['ua'], cap: 'Baja en 2 s hasta 90° · empuja sin subir los hombros'};
+  };
+  P.pistol = () => {
+    const k0 = {x: 114, y: 111, t: -88, hd: 0, l1: {k: [118, 183], ft: 8}, l2: {u: 62, s: 62, ft: -26}, a1: {u: 6, f: 2}};
+    const k1 = {x: 98, y: 164, t: -48, hd: 14, l1: {k: [118, 183], b: 1, ft: 8}, l2: {u: -4, s: -4, ft: -86}, a1: {u: -14, f: -14}};
+    return {v: 'S', k: [k0, k1, k1, k0], d: [1700, 300, 1100, 400], hi: ['th', 'gl'], cap: 'Baja en 2 s sobre una pierna · la otra, estirada delante'};
+  };
+  P.jsquat = () => {
+    const st = {x: 114, y: 111, t: -86, hd: 0, l1: {k: [118, 183], ft: 8}, a1: {u: 95, f: 92}};
+    const lo = {x: 92, y: 146, t: -56, hd: 10, l1: {k: [118, 183], ft: 8}, a1: {u: 140, f: 136}};
+    const air = {x: 116, y: 92, t: -88, hd: 0, l1: {k: [118, 163], ft: 66}, a1: {u: -78, f: -80}};
+    return {v: 'S', k: [st, lo, air, st], d: [900, 260, 300, 500], hi: ['th', 'gl'], cap: 'Baja, salta lo más alto que puedas y aterriza suave'};
+  };
+  P.nordic = () => {
+    const K = [72, 180];
+    const mk = (a, catchy) => { const H = va(K, dv(a), L.th), p = {x: H[0], y: H[1], t: a, hd: a < -60 ? 0 : 10, l1: {u: a + 180, s: 182, ft: 90}};
+      const S = shP(p), nb = frameOf(p); return withA(p, {h: catchy ? [S[0] + 14, 184] : nb(12, -16), b: -1}); };
+    const k0 = mk(-88), k1 = mk(-56), k2 = mk(-28, 1);
+    return {v: 'S', k: [k0, k1, k2, k2, k0], d: [1500, 1300, 300, 900, 600], st: pad([20, 172], [44, 172], 10) + post([32, 176], [32, GY], 4) + mat(30, 100), hi: ['th'], cap: 'Déjate caer recto lo más despacio que puedas'};
+  };
+  P.lsit = () => {
+    const W = [112, 168], mk = dy => { const S = [113, 119 + dy], t = -88, H = hipS(S, t); return {x: H[0], y: H[1], t, hd: 4, l1: {u: -2, s: -2, ft: -80}, a1: {h: W, b: 1}}; };
+    return {v: 'S', k: [mk(0), mk(0.8)], d: [1300, 1300], st: ln([96, 170], [128, 170], 5, C.hd) + post([100, 172], [100, GY], 4) + post([124, 172], [124, GY], 4), hi: ['tl', 'th'], cap: 'Brazos estirados, hombros abajo y piernas rectas · aguanta'};
+  };
+  P.hollow = () => {
+    const mk = (a, l) => ({x: 132, y: 176, t: 180 + a, hd: -4, l1: {u: -l, s: -l, ft: -l - 70}, a1: {u: 196 + a, f: 196 + a}});
+    return {v: 'S', k: [mk(18, 16), mk(19.5, 17.5)], d: [1300, 1300], st: mat(40, 220), hi: ['tl'], cap: 'Zona lumbar pegada al suelo, hombros y piernas arriba'};
+  };
+  P.dflag = () => {
+    const S = [72, 146], B = [38, 152];
+    const mk = ph => { const t = 180 - ph, H = hipS(S, t); return {x: H[0], y: H[1], t, hd: ph, l1: {u: -ph, s: -ph, ft: -ph - 90}, a1: {h: B, b: 1}}; };
+    const k0 = mk(72), k1 = mk(14);
+    return {v: 'S', k: [k0, k1, k1, k0], d: [2600, 300, 1100, 500], st: bench(36, 150, 158), hi: ['tl'], cap: 'Cuerpo recto · baja en 3 s apoyado en la parte alta de la espalda'};
+  };
+  P.splank = () => {
+    const mk = d => ({x: 108, y: 155 + d, t: -17 + d * 0.4, ar: {ab: 73, fw: 0, eab: 90, efw: 90}, al: {ab: 107, fw: 0, eab: 107, efw: 0}, lr: {ab: 1, fw: 0, eab: 1, efw: 0}, ll: {ab: 1, fw: 0, eab: 1, efw: 0}});
+    return {v: 'F', k: [mk(0), mk(1.5)], d: [1400, 1400], st: mat(20, 200), hi: ['tl'], cap: 'Codo bajo el hombro y cadera arriba · aguanta'};
+  };
+  P.fcrunch = () => {
+    const mk = (a, hd) => { const p = {x: 128, y: 177, t: 180, t2: 180 + a, hd, l1: {k: [168, 182], b: -1, ft: -10}}; const nb = frameOf(p); return withA(p, {h: nb(-2, 4), b: 1}); };
+    const k0 = mk(4, -6), k1 = mk(38, 12);
+    return {v: 'S', ...rep(k0, k1, {up: 900, top: 300, dn: 1300, bot: 300}), st: mat(60, 200), hi: ['tl'], cap: 'Despega los hombros en 1 s · baja despacio'};
+  };
+  P.climber = () => {
+    const A = [44, 180], p = plk(A, 134), W = [shP(p)[0], 184], th = -p.t;
+    const ext = {k: A, b: 1, ft: 88 - th}, tk = {k: [p.x - 4, 176], b: 1, ft: 160};
+    const k0 = {...p, a1: {h: W, b: -1}, l1: tk, l2: ext}, k1 = {...p, a1: {h: W, b: -1}, l1: ext, l2: tk};
+    return {v: 'S', k: [k0, k1], d: [330, 330], hi: ['tl', 'th'], cap: 'A buen ritmo, con la cadera baja'};
+  };
+  P.burpee = () => {
+    const Wst = [116, 120], Wfl = [148, 184];
+    const stand = {x: 114, y: 111, t: -88, hd: 0, l1: {k: [118, 183], b: 1, ft: 8}, a1: {h: Wst, b: -1}};
+    const sq = {x: 100, y: 160, t: -30, hd: 20, l1: {k: [118, 183], b: 1, ft: 8}, a1: {h: Wfl, b: -1}};
+    const pl = (() => { const p = plk([42, 180], 134); return {...p, l1: {k: [42, 180], b: 1, ft: 70}, a1: {h: [shP(p)[0], 184], b: -1}}; })();
+    const jump = {x: 116, y: 96, t: -90, hd: -4, l1: {k: [118, 167], b: 1, ft: 66}, a1: {h: [121, 1], b: -1}};
+    return {v: 'S', k: [stand, sq, pl, pl, sq, jump], d: [420, 300, 450, 300, 360, 500], hi: ['th', 'tu'], cap: 'Abajo, pies atrás, pies dentro y salta'};
+  };
+  P.rope = () => {
+    const mk = (a, dy) => ({x: 120, y: 111 - dy, ra: a, ar: {h: [148, 116 - dy], b: 1}, lr: {ab: 3, fw: 0, eab: 2, efw: dy > 3 ? 40 : 0}});
+    return {v: 'F', k: [mk(0, 0), mk(90, 3), mk(180, 8), mk(270, 3)], d: [130, 130, 130, 130], e: 'lin',
+      fg: J => { const L0 = J.ar[0].W, R0 = J.ar[1].W, a = (J.p.ra || 0) * DG, hy = (L0[1] + R0[1]) / 2, my = hy - 92 * Math.cos(a), cy = 2 * my - hy;
+        return `<path d="M${f1(L0[0])} ${f1(L0[1])} Q120 ${f1(cy)} ${f1(R0[0])} ${f1(R0[1])}" fill="none" stroke="#8b929d" stroke-width="2.4" stroke-opacity="${Math.cos(a) > -0.2 || Math.cos(a) < -0.8 ? 1 : 0.6}"/>`; },
+      hi: ['sh', 'th'], cap: 'Saltos cortos sobre las puntas · gira con las muñecas'};
+  };
+  /* calentamiento de calistenia */
+  P.w_wrist = () => {
+    const b = {x: 92, y: 148, t: -6, t2: 2, hd: 8, l1: {k: [56, 183], b: 1, ft: 180}};
+    return {v: 'S', k: [{...b, a1: {h: [134, 184], b: -1}}, {...b, x: 102, a1: {h: [134, 184], b: -1}}], d: [1100, 1100], hi: ['fa'], cap: 'Balancéate suave sobre las muñecas'};
+  };
+  P.w_scappush = () => {
+    const A = [40, 180], p0 = plk(A, 134), W = [shP(p0)[0], 184];
+    return {v: 'S', k: [withA(plk(A, 133.5), {h: W, b: -1}), withA(plk(A, 136), {h: W, b: -1})], d: [900, 900], hi: ['tu', 'sd'], cap: 'Brazos estirados: junta y separa las escápulas'};
+  };
   const REF = {w_bwsq: ['squat', {m: 'bw'}], w_lunge: ['lunge', {m: 'bw'}], w_bridge: ['hipthrust', {m: 'bridge'}], w_gm: ['hinge', {m: 'gm'}], w_calf: ['calf', {m: 'bw'}], w_plank: ['plank', {}]};
 
   /* ----- qué animación lleva cada ejercicio ----- */
@@ -3824,7 +4101,8 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
   function fit(d){
     if (d.rot) return [0, 0, VW, VH];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+    const sc = d.sc || 1;
+    const add = (x, y, r) => { x = 120 + (x - 120) * sc; y = GY + (y - GY) * sc; r *= sc; x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
     const scan = str => {
       for (const m of str.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)" stroke="[^"]*" stroke-width="([\d.]+)"/g)) { add(+m[1], +m[2], +m[5] / 2); add(+m[3], +m[4], +m[5] / 2); }
       for (const m of str.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/g)) add(+m[1], +m[2], +m[3] + 1);
@@ -3863,12 +4141,12 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     const g = (exGet(id) || {}).g, c = o.c || (g && g !== 'cardio' ? GCOL[g] : '') || '#ffd60a';
     return {hi, c, cf: mixHex(c, 0.45)};
   }
-  const frameSVG = (d, y, ms) => { const p = poseAt(d, ms), J = d.v === 'F' ? jF(p) : jS(p); return (d.bk ? d.bk(J) : '') + (d.v === 'F' ? drawF(J, y) : drawS(J, y)) + (d.fg ? d.fg(J) : ''); };
+  const frameSVG = (d, y, ms) => { const p = poseAt(d, ms), J = d.v === 'F' ? jF(p) : jS(p); J.p = p; return (d.bk ? d.bk(J) : '') + (d.v === 'F' ? drawF(J, y) : drawS(J, y)) + (d.fg ? d.fg(J) : ''); };
   const RUN = new Map(); let RAF = 0;
   const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   anSVG = (id, o = {}) => {
     const d = anDef(id); if (!d) return '';
-    const y = styleFor(id, d, o), tr = d.rot ? ` transform="rotate(${d.rot} 120 98)"` : '', vb = d.vb;
+    const y = styleFor(id, d, o), tr = d.rot ? ` transform="rotate(${d.rot} 120 98)"` : d.sc ? ` transform="translate(120 ${GY}) scale(${d.sc}) translate(-120 -${GY})"` : '', vb = d.vb;
     const g = `<line x1="${f1(vb[0] + vb[2] * 0.04)}" y1="${GY + 1.5}" x2="${f1(vb[0] + vb[2] * 0.96)}" y2="${GY + 1.5}" stroke="#2d323a" stroke-width="2.5" stroke-linecap="round"/>`;
     return `<svg class="anim${o.cls ? ' ' + o.cls : ''}" viewBox="${vb.join(' ')}"${o.still ? '' : ` data-an="${esc(id)}"`} data-c="${esc(y.c)}"${o.hi ? ` data-hi="${o.hi.join(' ')}"` : ''} role="img" aria-label="${esc(o.label || 'Animación del ejercicio')}"><g class="an-st">${d.rot ? '' : g}<g${tr}>${d.st || ''}</g></g><g class="an-dy"${tr}>${frameSVG(d, y, o.at || 0)}</g></svg>`;
   };
@@ -3974,6 +4252,68 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle;
     rem: ['Tirar con los brazos antes que con las piernas.', 'Encorvar la espalda.', 'Volver demasiado rápido.'], esc: ['Apoyarte en las barras.', 'Dar pasos cortos.'], abk: ['Encorvarte.', 'Usar solo las piernas.'], ski: ['Tirar solo con los brazos.', 'Redondear la espalda.']
   };
   const ESAME = {cbz: 'cba', cma: 'cba', cmb: 'cmt', ccu: 'cpl', tba: 'tcu', pfm: 'pfr', pen: 'hac', prh: 'pre', htm: 'htb', adu: 'abd', gmq: 'pgl', gse: 'gpi', gpr: 'gpi', crp: 'crm'};
+  /* ----- calistenia: animación y errores de cada ejercicio ----- */
+  Object.assign(EXA, {
+    kfl: ['pushup', {}], kfi: ['w_incpu', {}], kfr: ['pushup', {m: 'knee'}], kfp: ['pushup', {m: 'dec'}], kfa: ['archer', {}], kfx: ['pushup', {m: 'clap'}], kf1: ['pushup', {m: 'one'}],
+    kft: ['pushup', {m: 'close'}], kfe: ['bdips', {}], kfk: ['pike', {}], khp: ['hs', {m: 'pu'}], kpi: ['hs', {m: 'wall'}], kpl: ['hs', {m: 'free'}], kpn: ['planche', {m: 'lean'}], ktp: ['planche', {m: 'tuck'}],
+    kds: ['pulldown', {m: 'pull', w: 24}], kdn: ['pulldown', {m: 'pull', w: 18}], kdg: ['pulldown', {m: 'pull', band: 1}], kdx: ['pulldown', {m: 'pull', neg: 1}], kde: ['hang', {m: 'scap'}],
+    kap: ['irow', {}], kas: ['irow', {}], kbc: ['irow', {m: 'curl'}], kmu: ['mup', {}], klt: ['lever', {m: 'tuck'}], klf: ['lever', {}], kbh: ['hang', {}],
+    ksq: ['squat', {m: 'bw'}], ksj: ['jsquat', {}], kzb: ['lunge', {m: 'bw'}], kbu: ['lunge', {m: 'bul', bw: 1}], kps: ['pistol', {}], kns: ['nordic', {}], kpg: ['hipthrust', {m: 'bridge'}], kgp: ['calf', {m: 'bw'}],
+    krt: ['legraise', {knee: 1}], kls: ['lsit', {}], khh: ['hollow', {}], kdf: ['dflag', {}], kpc: ['splank', {}], kcr: ['fcrunch', {}], kmt: ['climber', {}], kbp: ['burpee', {}], kco: ['run', {out: 1}], kcz: ['rope', {}]
+  });
+  Object.assign(REF, {w_scappull: ['hang', {m: 'scap'}]});
+  /* los tuyos en calistenia: uno parecido según el grupo y el material */
+  const G0 = {...GUESS}, CALQ = ['sue', 'pc', 'bfi', 'par'];
+  const cg = (g, f) => { GUESS[g] = e => CALQ.includes(e.eq) ? f(e) : G0[g](e); };
+  cg('pecho', e => e.eq === 'par' ? 'fon' : 'kfl'); cg('espalda', e => e.eq === 'bfi' ? 'dom' : 'kap'); cg('hombro', () => 'kfk'); cg('biceps', () => 'kbc');
+  cg('triceps', e => e.eq === 'par' ? 'fon' : 'kft'); cg('cuad', () => 'ksq'); cg('isq', () => 'kpg'); cg('core', e => e.eq === 'bfi' ? 'elc' : 'kcr'); cg('cardio', () => 'kbp');
+  Object.assign(E, {
+    kfl: ['Hundir la cadera o subir el culo: el cuerpo, recto.', 'Abrir los codos en cruz, a 90°.', 'Bajar solo un poco: lleva el pecho casi al suelo.'],
+    kfi: ['Hundir la cadera.', 'Bajar solo la cabeza en vez del pecho.', 'Abrir los codos en cruz.'],
+    kfr: ['Doblar la cadera: el cuerpo, recto de las rodillas a la cabeza.', 'Bajar solo un poco.', 'Abrir los codos en cruz.'],
+    kfp: ['Hundir la cadera y cargar la zona lumbar.', 'Poner los pies tan altos que pierdes la técnica.', 'Abrir los codos en cruz.'],
+    kfa: ['Doblar los dos brazos por igual: el de fuera, estirado.', 'Girar la cadera hacia un lado.', 'Bajar solo un poco.'],
+    kfx: ['Aterrizar con los codos bloqueados.', 'Hundir la cadera al despegar.', 'Hacerlas cansado: la explosividad pide frescura.'],
+    kf1: ['Pies juntos: ábrelos para tener equilibrio.', 'Girar tanto el tronco que la cadera se cae.', 'Bajar solo un poco.'],
+    kft: ['Abrir los codos hacia fuera: pégalos al cuerpo.', 'Hundir la cadera.', 'Manos tan juntas que te duelen las muñecas.'],
+    kfe: ['Bajar demasiado y forzar el hombro.', 'Subir los hombros hacia las orejas.', 'Alejar el cuerpo del banco.'],
+    kfk: ['Bajar la cabeza justo entre las manos: llévala por delante.', 'Doblar la cadera tan poco que se convierte en una flexión normal.', 'Abrir los codos en cruz.'],
+    khp: ['Manos demasiado lejos de la pared.', 'Abrir los codos en cruz.', 'Dejarse caer sobre la cabeza sin control.'],
+    kpi: ['Doblar los codos.', 'Arquear mucho la espalda: mete las costillas.', 'Hombros hundidos: empuja el suelo.'],
+    kpl: ['Doblar los codos.', 'Arquear la espalda en forma de plátano.', 'Mirar demasiado hacia las manos o hacia el pecho.'],
+    kpn: ['Doblar los codos.', 'Hundir la cadera.', 'Juntar las escápulas en vez de separarlas.'],
+    ktp: ['Doblar los codos.', 'Hombros por detrás de las manos: inclínate hacia delante.', 'Espalda arqueada: redondéala.'],
+    kds: ['Balancearse para subir.', 'No estirar del todo los brazos abajo.', 'Subir solo hasta la mitad.'],
+    kdn: ['Balancearse.', 'Subir los hombros hacia las orejas.', 'Bajar de golpe.'],
+    kdg: ['Usar una goma tan gorda que no cuesta nada.', 'Rebotar abajo con la goma.', 'Recorrido corto.'],
+    kdx: ['Bajar demasiado rápido: cuenta de 3 a 5 segundos.', 'Soltar arriba sin control.', 'Hacer tantas que pierdes la técnica.'],
+    kde: ['Doblar los codos: los brazos, estirados.', 'Balancearse.', 'Hacerlo deprisa.'],
+    kap: ['Hundir la cadera: el cuerpo, recto como una tabla.', 'Tirar con el cuello hacia la barra.', 'Recorrido corto: lleva el pecho a la barra.'],
+    kas: ['Hundir la cadera.', 'Abrir los codos: pégalos al cuerpo.', 'Recorrido corto.'],
+    kbc: ['Mover los hombros: solo se doblan los codos.', 'Hundir la cadera.', 'Bajar de golpe.'],
+    kmu: ['Tirar sin explosividad: hasta la mitad no llegas.', 'Pasar un brazo y luego el otro (el «chicken wing»).', 'Balanceo descontrolado.'],
+    klt: ['Doblar los codos.', 'Cadera por debajo de los hombros.', 'Hombros encogidos: empuja la barra hacia la cadera.'],
+    klf: ['Doblar los codos.', 'Cadera caída o piernas dobladas.', 'Arquear la zona lumbar.'],
+    kbh: ['Hundirse con los hombros pegados a las orejas si te molestan.', 'Balancearse.', 'Agarrar con los pulgares por encima si no tienes buen agarre.'],
+    ksq: ['Despegar los talones.', 'Meter las rodillas hacia dentro.', 'Bajar solo un poco.'],
+    ksj: ['Aterrizar con las piernas estiradas.', 'Meter las rodillas al caer.', 'Encadenar sin control.'],
+    kzb: ['Paso demasiado corto.', 'Meter la rodilla hacia dentro.', 'Inclinar el tronco hacia delante.'],
+    kbu: ['Pie de delante demasiado cerca del banco.', 'Meter la rodilla hacia dentro.', 'Empujar con la pierna de atrás.'],
+    kps: ['Despegar el talón.', 'Meter la rodilla hacia dentro.', 'Dejarse caer abajo sin control.'],
+    kns: ['Doblar la cadera: el cuerpo, recto de las rodillas a la cabeza.', 'Dejarse caer de golpe.', 'Anclaje flojo en los tobillos.'],
+    kpg: ['Arquear la zona lumbar en vez de apretar los glúteos.', 'Empujar con las puntas.', 'Bajar de golpe.'],
+    kgp: ['Recorrido corto: baja el talón del todo.', 'Rebotar abajo.', 'Doblar la rodilla para ayudarte.'],
+    krt: ['Balancearse.', 'Subir con impulso.', 'Bajar de golpe.'],
+    kls: ['Doblar los codos.', 'Hombros encogidos: empuja hacia abajo.', 'Doblar las rodillas sin querer.'],
+    khh: ['Despegar la zona lumbar del suelo.', 'Tirar del cuello hacia delante.', 'Aguantar la respiración.'],
+    kdf: ['Doblar la cadera.', 'Apoyarse en el cuello en vez de en la parte alta de la espalda.', 'Bajar de golpe.'],
+    kpc: ['Dejar caer la cadera.', 'Codo lejos del hombro.', 'Girar el tronco hacia el suelo.'],
+    kcr: ['Tirar de la cabeza con las manos.', 'Subir con impulso.', 'Despegar la zona lumbar.'],
+    kmt: ['Subir mucho la cadera.', 'Hombros por detrás de las manos.', 'Ir tan rápido que pierdes la postura.'],
+    kbp: ['Hundir la cadera al saltar atrás.', 'Aterrizar con las piernas estiradas.', 'Redondear la espalda al bajar.'],
+    kco: ['Empezar demasiado rápido.', 'Zancadas muy largas que frenan.', 'Ir encorvado.'],
+    kcz: ['Saltar demasiado alto.', 'Girar la comba con los brazos en vez de con las muñecas.', 'Caer con los talones.']
+  });
   anErrs = id => E[id] || E[ESAME[id]] || [];
 }
 A.anTog = t => anToggle(t);
@@ -3998,7 +4338,11 @@ const WUM = {
   pla: {n: 'Plancha', s: 30, an: 'w_plank', hi: ['tl', 'tu'], c: 'Antebrazos bajo los hombros y el cuerpo recto. Aprieta abdomen y glúteos.'}
 };
 WUM.jj.an = 'w_jj';
-const WU_ORD = ['jj', 'rod', 'brc', 'abr', 'yt', 'bpi', 'sen', 'zan', 'bdi', 'tal', 'gc', 'rtt', 'pue', 'bm', 'pla', 'fli'];
+/* para la calistenia: muñecas y escápulas */
+WUM.mun = {n: 'Muñecas', s: 30, an: 'w_wrist', hi: ['fa'], c: 'A cuatro patas con las palmas apoyadas, balancéate suave adelante y atrás para cargar las muñecas.'};
+WUM.pfe = {n: 'Flexiones escapulares', s: 30, an: 'w_scappush', hi: ['tu', 'sd'], c: 'En posición de flexión con los brazos estirados, junta y separa las escápulas sin doblar los codos.'};
+WUM.scp = {n: 'Escápulas en la barra', s: 30, an: 'w_scappull', hi: ['tu'], c: 'Colgado con los brazos estirados, baja los hombros, aguanta un segundo y vuelve despacio, sin doblar los codos.'};
+const WU_ORD = ['jj', 'rod', 'brc', 'mun', 'abr', 'yt', 'pfe', 'scp', 'bpi', 'sen', 'zan', 'bdi', 'tal', 'gc', 'rtt', 'pue', 'bm', 'pla', 'fli'];
 const WU_CAT = {pecho: 'push', hombro: 'push', triceps: 'push', espalda: 'pull', biceps: 'pull', cuad: 'leg', isq: 'leg', gemelo: 'leg', core: 'core'};
 const WU_PREP = 5;
 let WUP_SKIP = false;
@@ -4010,7 +4354,8 @@ function wupPlan(w){
     wt[c] += (Array.isArray(e.sets) ? e.sets.filter(s => s.t !== 'w').length : +e.sets) || 1; gs.add(x.g);
   }
   const cats = Object.keys(wt).filter(c => wt[c] > 0).sort((a, b) => wt[b] - wt[a]);
-  const pools = {push: ['brc', 'abr', 'rtt', 'yt', 'fli'], pull: ['brc', 'gc', 'rtt', 'yt', 'abr'], core: ['bm', 'pla', 'gc'],
+  const cal = modeOf() === 'c' || (w.ex || []).some(e => { const x = exGet(e.id); return x && !realmOf(x).includes('g'); });
+  const pools = {push: cal ? ['mun', 'pfe', 'brc', 'fli', 'abr', 'rtt'] : ['brc', 'abr', 'rtt', 'yt', 'fli'], pull: cal ? ['scp', 'brc', 'mun', 'yt', 'gc', 'rtt'] : ['brc', 'gc', 'rtt', 'yt', 'abr'], core: ['bm', 'pla', 'gc'],
     leg: gs.has('isq') ? ['bpi', 'bdi', 'sen', 'pue', 'zan', 'tal'] : ['bpi', 'sen', 'zan', 'pue', 'tal']};
   if (!gs.has('gemelo')) pools.leg = pools.leg.filter(k => k !== 'tal');
   else pools.leg = ['bpi', 'sen', 'tal', ...pools.leg.filter(k => !['bpi', 'sen', 'tal'].includes(k))];
@@ -4027,7 +4372,7 @@ function wupPlan(w){
   const list = ['jj', ...pick];
   if (pick.length < 5) for (const k of ['rod', 'brc', 'sen', 'bpi']) if (list.length < 6 && !list.includes(k)) list.push(k);
   const gw = {}; for (const e of w.ex || []) { const x = exGet(e.id); if (x && WU_CAT[x.g]) gw[x.g] = (gw[x.g] || 0) + 1; }
-  return {moves: list.sort((a, b) => WU_ORD.indexOf(a) - WU_ORD.indexOf(b)), cats, groups: Object.keys(gw).sort((a, b) => gw[b] - gw[a])};
+  return {moves: list.sort((a, b) => WU_ORD.indexOf(a) - WU_ORD.indexOf(b)), cats, cal, groups: Object.keys(gw).sort((a, b) => gw[b] - gw[a])};
 }
 const wupSecs = p => p.moves.reduce((a, k) => a + WUM[k].s + WU_PREP, 0);
 const wupFirst = w => (w.ex || []).findIndex(e => exType(e.id) === 'w');
@@ -4057,7 +4402,7 @@ function wupRender(o){
     const w = LIVE.w && LIVE.w.id === st.wid ? LIVE.w : null, fi = w ? wupFirst(w) : -1;
     const r = !w && st.rid ? routines().find(x => x.id === st.rid) : null;
     return {h: `<h2>¡Listo!</h2>${xBtn}`,
-      b: `<div class="wudone">${ic('check')}<p><b>Ya estás caliente.</b> Empieza por tu primer ejercicio con un peso ligero.</p></div>
+      b: `<div class="wudone">${ic('check')}<p><b>Ya estás caliente.</b> ${p.cal ? 'Empieza por tu primer ejercicio: las primeras repeticiones, tranquilas y con buena técnica.' : 'Empieza por tu primer ejercicio con un peso ligero.'}</p></div>
       ${fi >= 0 ? `<section class="wunext"><h3>Ahora, series de aproximación</h3><p class="muted">Antes de tu primera serie fuerte de <b>${esc(exName(w.ex[fi].id))}</b>, haz 2 o 3 series subiendo el peso poco a poco. La app te las calcula.</p><button class="btn sec wide" data-a="wupSets">${ic('fire')} Calcular series de calentamiento</button></section>` : ''}`,
       f: r ? `<button class="btn ghost" data-a="shClose">Cerrar</button><button class="btn pri" data-a="wupRoutine">${ic('play', 1)} Empezar ${esc(r.n)}</button>` : `<button class="btn pri" data-a="shClose">Ir al entreno</button>`};
   }
@@ -4134,6 +4479,207 @@ function wupStandalone(){
   wupSheet({n: r.n, ex: r.ex}, r);
 }
 SECTIONS.push({t: 'Calentamiento antes de entrenar', k: 'calentamiento calentar movilidad antes rutina activacion', ic: 'fire', fn: () => wupStandalone()});
+
+/* ===== calistenia: gimnasio, calistenia o las dos ===== */
+IC.cali = '<path d="M4 4h16"/><path d="M8.5 4.5l3.5 4.5 3.5-4.5"/><circle cx="12" cy="11.2" r="1.9"/><path d="M12 13.2v4.3M12 17.5l-2.6 3.2M12 17.5l2.6 3.2"/>';
+IC.mix = '<path d="M3 9.5v5M5.5 8v8M5.5 12h5"/><path d="M13 4.5h8"/><circle cx="17" cy="9.4" r="1.7"/><path d="M14.6 5l2.4 2.6L19.4 5M17 11.2v4.3M17 15.5l-2.2 3.5M17 15.5l2.2 3.5"/>';
+const MODES = [['g', 'Gimnasio', 'Máquinas, barras y mancuernas'], ['c', 'Calistenia', 'Con tu peso: barra fija, paralelas y suelo'], ['gc', 'Las dos', 'Combinas el gimnasio y la calistenia']];
+const MODE_IC = {g: 'dumb', c: 'cali', gc: 'mix'};
+function modeOf(){ const m = S && S.set && S.set.mode; return m === 'c' || m === 'gc' ? m : 'g'; }
+function isCalM(){ return modeOf() !== 'g'; }
+/* dónde se hace un ejercicio: 'g', 'c' o 'gc' (los tuyos antiguos, de gimnasio) */
+const realmOf = x => (x && x.m) || 'g';
+const isCalEx = id => realmOf(exGet(id)).includes('c');
+function exVis(e){ const m = modeOf(); return m === 'gc' || realmOf(e).includes(m); }
+/* las rutinas de calistenia llevan m: 'c'; el resto son de gimnasio */
+function rVis(r){ const m = modeOf(); return m === 'gc' || (r.m === 'c') === (m === 'c'); }
+function routinesV(){ return routines().filter(rVis); }
+function rGuess(r){
+  const m = modeOf();
+  if (m === 'c') return 'c';
+  if (m === 'g' || !(r.ex || []).length) return '';
+  const rs = r.ex.map(e => realmOf(exGet(e.id)));
+  return rs.every(x => x.includes('c')) && rs.some(x => !x.includes('g')) ? 'c' : '';
+}
+/* al pasar a calistenia, las rutinas de calistenia de serie (si no las has borrado) */
+function calEnsure(){
+  if (S.rout === null) return;
+  const dead = new Set(S.del.r || []);
+  let n = 0;
+  for (const r of VSTART) if (r.m === 'c' && !dead.has(r.id) && !S.rout.some(x => x.id === r.id)) { S.rout.push(clone(r)); n++; }
+  if (n) touchS();
+}
+function setMode(m, quiet){
+  if (!MODES.some(x => x[0] === m)) return;
+  S.set.mode = m; if (m !== 'g') calEnsure();
+  MQ.g = 'all'; MQ.q = ''; MQ.hid = false; touchS();
+  if (quiet) return;
+  render(); toast(m === 'c' ? 'Modo calistenia: ejercicios, rutinas y herramientas de calistenia' : m === 'gc' ? 'Gimnasio y calistenia: lo ves todo' : 'Modo gimnasio');
+}
+FC.sMode = t => setMode(t.value);
+function modeApply(){
+  const c = modeOf() === 'c';
+  TITLES.maquinas = c ? 'Ejercicios' : 'Máquinas';
+  const sp = document.querySelector('.tabs [data-v="maquinas"] span'); if (sp && sp.textContent !== TITLES.maquinas) sp.textContent = TITLES.maquinas;
+  document.documentElement.classList.toggle('calm', c);
+}
+/* en calistenia, la lista va de lo más fácil a lo más difícil */
+const CAL_ORD = ['kfr', 'kfi', 'kfl', 'kfp', 'kfa', 'kfx', 'kf1', 'fon', 'kbh', 'kde', 'kap', 'kas', 'kdx', 'kdg', 'dom', 'kds', 'kdn', 'kmu', 'klt', 'klf',
+  'kfk', 'kpi', 'khp', 'kpn', 'ktp', 'kpl', 'kbc', 'kfe', 'kft', 'ksq', 'kzb', 'kbu', 'ksj', 'kps', 'kpg', 'kns', 'kgp',
+  'pla', 'kpc', 'kcr', 'khh', 'kmt', 'krt', 'elc', 'rab', 'kls', 'kdf', 'kcz', 'kco', 'kbp'];
+/* habilidades: un grupo más en Ejercicios y en los rangos */
+GN.hab = 'Habilidades'; GCOL.hab = '#ffd60a'; GMUS.hab = [];
+
+/* ----- apuntar series ----- */
+/* en peso corporal: +kg solo si usas lastre; Extra = las que haces al fallar con la versión fácil */
+function colsHasKg(e){ return e.sets.some(s => num(s.kg) > 0) || prevOf(e.id).some(s => num(s.kg) > 0); }
+function colsOf(e){
+  const t = exType(e.id), c = COLS[t];
+  if (t !== 'bw') return c;
+  const m = modeOf(), x = S.exm[e.id] || {};
+  const kg = m === 'g' || colsHasKg(e) || !!x.lastre || (m === 'gc' && !isCalEx(e.id));
+  const rx = (m !== 'g' && isCalEx(e.id)) || e.sets.some(s => num(s.rx) > 0) || prevOf(e.id).some(s => num(s.rx) > 0);
+  return c.filter(([f]) => f === 'r' || (f === 'kg' ? kg : rx));
+}
+const MACH_EQ = ['maq', 'pol', 'mp'];
+/* ¿textos de calistenia en la ficha de este ejercicio? */
+function exCalTx(id){ const x = exGet(id) || {}; return isCalM() && !MACH_EQ.includes(x.eq) && (modeOf() === 'c' || isCalEx(id)); }
+function notePh(id, lab){
+  const x = exGet(id) || {};
+  if (MACH_EQ.includes(x.eq)) return lab ? 'Ajustes de la máquina' : 'Ajustes de la máquina: asiento, agarre, pin…';
+  return lab ? 'Notas' : x.eq === 'bar' || x.eq === 'man' ? 'Notas: agarre, banco, técnica…' : 'Notas: agarre, variante, altura de la barra…';
+}
+function calTip(w){
+  if (modeOf() === 'g' || S.set.xtip || !(w.ex || []).some(e => exType(e.id) === 'bw' && isCalEx(e.id))) return '';
+  return `<div class="xtip">${ic('spark')}<p><b>Al fallo:</b> sube rápido y baja frenando. Cuando ya no puedas, sigue con la versión fácil (rodillas apoyadas, goma o negativas) y apunta esas repeticiones en <b>Extra</b>.</p><button class="link" data-a="xtipOk">Entendido</button></div>`;
+}
+A.xtipOk = () => { S.set.xtip = 1; touchS(); if (ED) renderWk(); };
+/* ¿has superado la misma serie de la última vez? */
+function beatPrev(e, si){
+  const s = e.sets[si], t = exType(e.id); if (!s || s.t === 'w') return '';
+  const k = e.sets.slice(0, si).filter(x => x.t !== 'w').length, p = prevOf(e.id).filter(x => x.t !== 'w')[k]; if (!p) return '';
+  if (t === 't') { const d = (num(s.s) || 0) - (num(p.s) || 0); return d > 0 ? `+${n0(d)} s respecto a la última vez` : ''; }
+  if ((num(s.kg) || 0) + 0.01 < (num(p.kg) || 0)) return '';
+  const d = (num(s.r) || 0) - (num(p.r) || 0);
+  return d > 0 ? `+${plural(d, 'repetición', 'repeticiones')} respecto a la última vez` : '';
+}
+/* repeticiones en peso corporal: el «volumen» de la calistenia */
+function wReps(w){
+  let n = 0;
+  for (const e of w.ex || []) { const t = exType(e.id); if (t !== 'bw' && t !== 'as') continue; for (const s of e.sets) if (isDone(s) && s.t !== 'w') n += (num(s.r) || 0) + (num(s.rx) || 0); }
+  return n;
+}
+function volShow(w){ const v = wVol(w), r = wReps(w); return modeOf() === 'c' || (!(v > 0) && r > 0) ? {v: r, u: 'reps'} : {v, u: 'kg'}; }
+const volLbl = w => { const x = volShow(w); return `${n0(x.v)} ${x.u}`; };
+const volTile = w => { const x = volShow(w); return `<div class="tile"><b>${n0(x.v)}</b><span>${x.u === 'kg' ? 'kg de volumen' : 'repeticiones'}</span></div>`; };
+const wkReps = wk => modeOf() === 'c' || (!(wk.vol > 0) && wk.reps > 0);
+const wkVolTxt = wk => wkReps(wk) ? `${n0(wk.reps)} reps` : `${n0(wk.vol)} kg`;
+const wkVolTile = wk => `<div class="tile"><b>${n0(wkReps(wk) ? wk.reps : wk.vol)}</b><span>${wkReps(wk) ? 'repeticiones esta semana' : 'kg movidos esta semana'}</span></div>`;
+function recTxt(e, b){
+  if (e.t === 't') return `${n0(b.s)} s`;
+  if (e.t === 'bw' && !(b.kg > 0)) return `${n0(b.r)} reps`;
+  return b.set ? esc(fmtSet(b.set, e.t)) : '—';
+}
+function toolBtns(){
+  const m = modeOf(), b = (a, i, l) => `<button class="tool" data-a="${a}">${ic(i)} ${l}</button>`;
+  const itv = b('itvOpen', 'timer', 'Intervalos: EMOM y Tabata');
+  if (m === 'c') return itv + b('wupOpen', 'fire', 'Calentamiento') + b('rpeCalc', 'gauge', 'RPE y RIR');
+  return b('plateCalc', 'disc', 'Calculadora de discos') + b('rmCalc', 'calc', 'Calculadora de 1RM') + b('rpeCalc', 'gauge', 'RPE y RIR') + b('wuCalc', 'fire', 'Series de calentamiento') + itv;
+}
+A.wupOpen = () => wupStandalone();
+
+/* ----- temporizador de intervalos: isométricos, EMOM y Tabata ----- */
+const ITV_LS = 'novalift-intervalos';
+const ITV = {
+  est: {n: 'Isométricos', d: 'Para aguantes como la plancha, el L-sit o el pino: tiempo de aguante, descanso y series.', f: [['w', 'Aguantar', 30, 5, 300, 5, 's'], ['r', 'Descanso', 60, 10, 300, 5, 's'], ['n', 'Series', 4, 1, 20, 1, '']]},
+  emom: {n: 'EMOM', d: 'Cada minuto empiezas una serie y descansas lo que te sobre hasta el siguiente.', f: [['n', 'Minutos', 10, 1, 60, 1, ''], ['w', 'Cada', 60, 20, 180, 10, 's']]},
+  tab: {n: 'Tabata', d: 'A tope durante el trabajo y quieto en el descanso. Lo clásico: 20 s y 10 s, 8 rondas.', f: [['w', 'Trabajo', 20, 5, 120, 5, 's'], ['r', 'Descanso', 10, 5, 120, 5, 's'], ['n', 'Rondas', 8, 1, 30, 1, '']]}
+};
+const ITV_PREP = 5;
+function itvCfg(){
+  let o = {}; try { o = JSON.parse(lsg(ITV_LS) || '{}') || {}; } catch (e) { o = {}; }
+  const c = {ty: ITV[o.ty] ? o.ty : 'est'};
+  for (const k in ITV) { c[k] = {}; for (const [f, , d, lo, hi] of ITV[k].f) { const v = +((o[k] || {})[f]); c[k][f] = v >= lo && v <= hi ? v : d; } }
+  return c;
+}
+function itvSeq(c){
+  const v = c[c.ty], q = [{k: 'prep', s: ITV_PREP, i: 0}];
+  for (let i = 1; i <= v.n; i++) {
+    q.push({k: 'work', s: v.w, i});
+    if (c.ty !== 'emom' && i < v.n) q.push({k: 'rest', s: v.r, i});
+  }
+  return q;
+}
+const itvTot = q => q.reduce((a, p) => a + p.s, 0);
+function itvSheet(){
+  if (SH.find(x => x.kind === 'itv')) return;
+  openSheet({kind: 'itv', cls: 'tall', st: {c: itvCfg(), ph: 'cfg', q: [], j: 0, end: 0, left: 0, paused: false, last: -1}, render: itvRender, onClose: o => { clearInterval(o.tm); o.tm = 0; if (!LIVE.w) wakeOff(); }});
+}
+const itvLab = (st, p) => p.k === 'prep' ? 'Prepárate' : p.k === 'rest' ? 'Descansa' : st.c.ty === 'emom' ? `Minuto ${p.i}` : st.c.ty === 'est' ? 'Aguanta' : '¡A tope!';
+function itvRender(o){
+  const st = o.st, c = st.c, T = ITV[c.ty];
+  if (st.ph === 'cfg') {
+    const v = c[c.ty], tot = itvTot(itvSeq(c)) - ITV_PREP;
+    return {h: `<div class="shtt"><h2>Temporizador de intervalos</h2><p class="muted small">Suena y vibra en cada cambio</p></div>${xBtn}`,
+      b: `<div class="seg itvseg" role="group" aria-label="Tipo">${Object.entries(ITV).map(([k, x]) => `<button data-a="itvTy" data-k="${k}" aria-pressed="${c.ty === k}">${x.n}</button>`).join('')}</div>
+      <p class="muted">${esc(T.d)}</p>
+      <div class="itvf">${T.f.map(([f, l, , lo, hi, stp, u]) => `<div class="step itvst"><span>${l}</span><div><button class="sb" data-a="itvStep" data-f="${f}" data-d="-${stp}" aria-label="${l}: menos"${v[f] <= lo ? ' disabled' : ''}>−</button><b>${u === 's' ? mmss(v[f]) : v[f]}</b><button class="sb" data-a="itvStep" data-f="${f}" data-d="${stp}" aria-label="${l}: más"${v[f] >= hi ? ' disabled' : ''}>+</button></div></div>`).join('')}</div>
+      <p class="note">En total, ${mmss(tot)} sin contar los ${ITV_PREP} s para prepararte.${c.ty === 'emom' ? ' Si una serie te lleva más de medio minuto, baja las repeticiones.' : c.ty === 'est' ? ' Apunta luego tus segundos en el entreno.' : ''}</p>`,
+      f: `<button class="btn pri" data-a="itvGo">${ic('play', 1)} Empezar</button>`};
+  }
+  if (st.ph === 'done') return {h: `<h2>¡Hecho!</h2>${xBtn}`, b: `<div class="wudone">${ic('check')}<p><b>${esc(T.n)} terminado.</b> ${c.ty === 'est' ? 'Apunta los segundos que has aguantado en tu entreno.' : 'Buen trabajo.'}</p></div>`,
+    f: '<button class="btn sec" data-a="itvAgain">Otra vez</button><button class="btn pri" data-a="shClose">Cerrar</button>'};
+  const p = st.q[st.j], nx = st.q[st.j + 1], left = Math.max(0, Math.ceil(st.paused ? st.left : (st.end - Date.now()) / 1000)), v = c[c.ty];
+  const rounds = c.ty === 'emom' ? `Minuto ${Math.max(1, p.i)} de ${v.n}` : `${c.ty === 'est' ? 'Serie' : 'Ronda'} ${Math.max(1, p.i)} de ${v.n}`;
+  return {h: `<div class="shtt"><h2>${esc(T.n)}</h2><p class="muted small">${rounds}</p></div>${xBtn}`,
+    b: `<div class="itvbig ${p.k}${st.paused ? ' paused' : ''}"><span class="lab" data-itv-lab>${esc(itvLab(st, p))}</span><b data-itv-left>${mmss(left)}</b><div class="rprog"><i data-itv-bar style="width:${itvFrac(o) * 100}%"></i></div></div>
+    <div class="wudots">${Array.from({length: v.n}, (_, i) => `<i class="${i + 1 < p.i || (i + 1 === p.i && p.k === 'rest') ? 'ok' : i + 1 === p.i ? 'on' : ''}"></i>`).join('')}</div>
+    <p class="note" style="text-align:center">${nx ? `Después: ${esc(itvLab(st, nx))} · ${mmss(nx.s)}` : 'Es el último. ¡Ya casi está!'}</p>`,
+    f: `<button class="btn ghost" data-a="itvEnd">Terminar</button><button class="btn sec" data-a="itvPause">${st.paused ? `${ic('play', 1)} Seguir` : 'Pausa'}</button><button class="btn pri" data-a="itvNext">Saltar ${ic('right')}</button>`};
+}
+function itvFrac(o){ const st = o.st, p = st.q[st.j]; if (!p) return 1; const left = st.paused ? st.left : (st.end - Date.now()) / 1000; return clamp(1 - left / (p.s || 1), 0, 1); }
+function itvPhase(o, j){
+  const st = o.st; st.j = j; st.paused = false; st.last = -1;
+  const p = st.q[j]; st.end = Date.now() + p.s * 1000;
+  if (p.k === 'work') { wupBeep(990, 0.22); wupVib(120); } else if (p.k === 'rest') { wupBeep(520, 0.16, 2); wupVib([60, 50, 60]); }
+  renderSheet(o);
+}
+function itvNext(o){
+  const st = o.st;
+  if (st.j + 1 >= st.q.length) { clearInterval(o.tm); o.tm = 0; st.ph = 'done'; wupBeep(1320, 0.22, 3); wupVib([90, 60, 90, 60, 200]); if (!LIVE.w) wakeOff(); renderSheet(o); return; }
+  itvPhase(o, st.j + 1);
+}
+function itvTick(o){
+  const st = o.st; if (!o.el || !o.el.isConnected) { clearInterval(o.tm); return; }
+  if (st.paused || st.ph !== 'run') return;
+  let left = (st.end - Date.now()) / 1000, guard = 0;
+  while (left <= 0 && guard++ < 200 && st.ph === 'run') { itvNext(o); if (st.ph !== 'run') return; left = (st.end - Date.now()) / 1000; }
+  const s = Math.ceil(left);
+  if (s <= 3 && s >= 1 && st.last !== s) wupBeep(st.q[st.j].k === 'work' ? 740 : 660, 0.07);
+  st.last = s;
+  const t = $('[data-itv-left]', o.el), b = $('[data-itv-bar]', o.el);
+  if (t) t.textContent = mmss(Math.max(0, s)); if (b) b.style.width = (itvFrac(o) * 100).toFixed(1) + '%';
+}
+const itvSave = c => { try { lss(ITV_LS, JSON.stringify(c)); } catch (e) { /* nada */ } };
+A.itvOpen = () => itvSheet();
+A.itvTy = (t, ev, o) => { o.st.c.ty = t.dataset.k; itvSave(o.st.c); renderSheet(o); };
+A.itvStep = (t, ev, o) => {
+  const c = o.st.c, f = t.dataset.f, def = ITV[c.ty].f.find(x => x[0] === f); if (!def) return;
+  c[c.ty][f] = clamp(c[c.ty][f] + +t.dataset.d, def[3], def[4]); itvSave(c); renderSheet(o);
+};
+A.itvGo = (t, ev, o) => { audioOn(); wakeOn(); const st = o.st; st.q = itvSeq(st.c); st.ph = 'run'; itvPhase(o, 0); clearInterval(o.tm); o.tm = setInterval(() => itvTick(o), 250); };
+A.itvNext = (t, ev, o) => itvNext(o);
+A.itvPause = (t, ev, o) => {
+  const st = o.st;
+  if (st.paused) { st.end = Date.now() + st.left * 1000; st.paused = false; } else { st.left = Math.max(0, (st.end - Date.now()) / 1000); st.paused = true; }
+  renderSheet(o);
+};
+A.itvEnd = (t, ev, o) => { clearInterval(o.tm); o.tm = 0; o.st.ph = 'cfg'; if (!LIVE.w) wakeOff(); renderSheet(o); };
+A.itvAgain = (t, ev, o) => { o.st.ph = 'cfg'; renderSheet(o); };
+
+SECTIONS.push({t: 'Temporizador de intervalos: EMOM, Tabata e isométricos', k: 'emom tabata intervalos isometricos aguantar temporizador hiit calistenia cronometro', ic: 'timer', fn: () => itvSheet()},
+  {t: 'Cómo entrenas: gimnasio o calistenia', k: 'modo calistenia gimnasio cambiar menu ejercicios peso corporal', ic: 'gear', fn: () => { go('ajustes'); jumpTo('aj-ent'); }},
+  {t: 'Habilidades de calistenia', k: 'habilidades skills pino front lever plancha planche muscle up l-sit progresiones', ic: 'trophy', fn: () => { if (!isCalM()) { toast('Elige «Calistenia» o «Las dos» en Ajustes para verlas'); return; } MQ.g = 'hab'; MQ.q = ''; MQ.hid = false; go('maquinas'); }});
 
 
 const hot = window.claude && window.claude.hot;
