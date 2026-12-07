@@ -1,36 +1,30 @@
-NOVALIFT · versión 6
+NOVALIFT · versión 7
 
-QUÉ HAY DE NUEVO: MODO CALISTENIA
-- ¿Cómo entrenas? Gimnasio, Calistenia o Las dos
-  Al entrar por primera vez la app lo pregunta, y se cambia cuando quieras en Ajustes > Entreno >
-  «Cómo entrenas». No borra nada. Tu cuenta sigue en «Gimnasio», así que no notarás cambios salvo
-  el temporizador de intervalos.
-- Con «Calistenia», la pestaña Máquinas pasa a ser «Ejercicios»: 50 ejercicios de calistenia (flexiones
-  de todo tipo, dominadas, australianas, fondos, pino, front lever, plancha, muscle-up, L-sit, pistol,
-  nórdicos…), ordenados de más fácil a más difícil. Cada uno lleva su animación, cómo se hace y los
-  errores comunes. Hay un grupo «Habilidades» y se pueden crear ejercicios propios.
-- Rutinas de serie: las dos de tu amigo tal cual (pecho, hombro y tríceps; espalda y bíceps; todo
-  4 series al fallo), que se alternan solas, y una de pierna y abdomen.
-- Columna «Extra»: al fallar, se sigue con la versión fácil (rodillas apoyadas, goma o negativas) y esas
-  repeticiones se apuntan en Extra, en la misma serie: «12 (+6)». La app avisa cuando superas la última
-  vez y marca récords también en peso corporal y en aguantes.
-- Rangos de calistenia: flexiones, dominadas, dominadas supinas, fondos y sentadillas con las tablas de
-  repeticiones de StrengthLevel, y un rango de Habilidades con una escala orientativa.
-- Calentamiento con muñecas y escápulas los días de calistenia.
-- Temporizador de intervalos (Entreno > Herramientas): isométricos, EMOM y Tabata, con pitidos.
+QUÉ HAY DE NUEVO: ANIMACIONES NUEVAS
+- Todas las animaciones (ejercicios de gimnasio, calistenia, cardio y calentamiento) tienen el muñeco
+  nuevo: plateado sobre fondo oscuro, sin cara, más definido y con el músculo que trabaja iluminado
+  en naranja.
+- Ya no se solapan el muñeco y el material: los curls con barra y barra Z se ven de frente (y se
+  distinguen), los discos y mancuernas van por detrás del cuerpo cuando tapaban, y la sentadilla,
+  el peso muerto, el remo y las hiperextensiones tienen la postura corregida.
+- Cada animación viene ya grabada en vídeo (carpeta «anim», 30 fps). El móvil solo reproduce el
+  vídeo, así que va fluido y gasta poca batería. Se guardan en el móvil y funcionan sin conexión.
+  Si algún vídeo faltara, la app dibuja la animación como antes, así que nunca se queda en blanco.
 
-CÓMO ACTUALIZAR (solo un paso)
-En el repositorio de GitHub: Add file > Upload files. Arrastra los 5 archivos de esta carpeta
-(app.js, data.js, index.html, sw.js y LEEME.txt). Commit changes.
-- Esta vez también va data.js, porque lleva los ejercicios y las rutinas nuevas.
-- config.js no viene a propósito: el tuyo lleva tu clave de avisos.
-- No hace falta tocar Firebase, ni las reglas, ni la app Novalift Pasos: no cambian.
-- En el móvil, la app se actualiza sola al abrirla con internet. Si no ves lo nuevo, ciérrala del todo y
-  vuelve a abrirla (a veces hacen falta dos veces).
-
-PARA TU AMIGO
-Que abra el enlace de siempre en Chrome, la instale (menú > Instalar aplicación), cree su cuenta y
-elija «Calistenia». Cada cuenta ve solo sus datos.
-
-TUS DATOS
-Con tu cuenta se guardan solos. Sin cuenta, haz de vez en cuando Ajustes > Exportar copia.
+CÓMO ACTUALIZAR
+Paso 1. En el repositorio de GitHub: Add file > Upload files. Arrastra estos 4 archivos:
+        app.js, index.html, sw.js y LEEME.txt. Commit changes.
+Paso 2. Sube la carpeta «anim» (son muchos vídeos pequeños):
+        - Desde el ordenador: Add file > Upload files y arrastra la CARPETA anim entera. GitHub
+          deja máximo 100 archivos por subida, así que hazlo en dos veces: primero arrastra una
+          parte de los vídeos (por ejemplo, abre la carpeta, selecciona la mitad y arrástralos) y
+          luego el resto. Ojo: si arrastras archivos sueltos, entra antes en la carpeta anim del
+          repositorio para que se guarden dentro.
+        - Para que se guarden dentro de «anim» aunque la carpeta aún no exista, abre esta dirección
+          y sube ahí los vídeos:
+          https://github.com/jorgesierrilla-cmd/Novalift/upload/main/anim
+- data.js y config.js no vienen: no cambian (config.js lleva tu clave de avisos).
+- No hace falta tocar Firebase, ni las reglas, ni la app Novalift Pasos.
+- En el móvil, la app se actualiza sola al abrirla con internet. La primera vez descarga los vídeos
+  (unos pocos MB), mejor con wifi. Si no ves lo nuevo, ciérrala del todo y vuelve a abrirla (a veces
+  hacen falta dos veces).
