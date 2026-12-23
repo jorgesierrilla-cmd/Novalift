@@ -1,30 +1,57 @@
-NOVALIFT · versión 7
+NOVALIFT · versión 9
 
-QUÉ HAY DE NUEVO: ANIMACIONES NUEVAS
-- Todas las animaciones (ejercicios de gimnasio, calistenia, cardio y calentamiento) tienen el muñeco
-  nuevo: plateado sobre fondo oscuro, sin cara, más definido y con el músculo que trabaja iluminado
-  en naranja.
-- Ya no se solapan el muñeco y el material: los curls con barra y barra Z se ven de frente (y se
-  distinguen), los discos y mancuernas van por detrás del cuerpo cuando tapaban, y la sentadilla,
-  el peso muerto, el remo y las hiperextensiones tienen la postura corregida.
-- Cada animación viene ya grabada en vídeo (carpeta «anim», 30 fps). El móvil solo reproduce el
-  vídeo, así que va fluido y gasta poca batería. Se guardan en el móvil y funcionan sin conexión.
-  Si algún vídeo faltara, la app dibuja la animación como antes, así que nunca se queda en blanco.
+CÓMO ACTUALIZAR (un solo paso)
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v9.
+2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
+3. Dentro de la carpeta Novalift-v9 pulsa Ctrl+A para seleccionar los 20 archivos y arrástralos a la
+   página. Importante: arrastra los archivos, no la carpeta.
+4. Espera a que se carguen todos y pulsa Commit changes.
+5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
+   y vuelve a abrirla (puede hacer falta dos veces).
 
-CÓMO ACTUALIZAR
-Paso 1. En el repositorio de GitHub: Add file > Upload files. Arrastra estos 4 archivos:
-        app.js, index.html, sw.js y LEEME.txt. Commit changes.
-Paso 2. Sube la carpeta «anim» (son muchos vídeos pequeños):
-        - Desde el ordenador: Add file > Upload files y arrastra la CARPETA anim entera. GitHub
-          deja máximo 100 archivos por subida, así que hazlo en dos veces: primero arrastra una
-          parte de los vídeos (por ejemplo, abre la carpeta, selecciona la mitad y arrástralos) y
-          luego el resto. Ojo: si arrastras archivos sueltos, entra antes en la carpeta anim del
-          repositorio para que se guarden dentro.
-        - Para que se guarden dentro de «anim» aunque la carpeta aún no exista, abre esta dirección
-          y sube ahí los vídeos:
-          https://github.com/jorgesierrilla-cmd/Novalift/upload/main/anim
-- data.js y config.js no vienen: no cambian (config.js lleva tu clave de avisos).
-- No hace falta tocar Firebase, ni las reglas, ni la app Novalift Pasos.
-- En el móvil, la app se actualiza sola al abrirla con internet. La primera vez descarga los vídeos
-  (unos pocos MB), mejor con wifi. Si no ves lo nuevo, ciérrala del todo y vuelve a abrirla (a veces
-  hacen falta dos veces).
+- Esta versión sustituye a la 8: si no la subiste, sube solo esta.
+- config.js no viene a propósito: el tuyo lleva tu clave de avisos. No lo toques.
+- No hay que tocar Firebase, ni las reglas, ni la app Novalift Pasos.
+- La carpeta anim del repositorio ya no se usa. Puedes borrarla (ábrela, botón «···» de arriba a la
+  derecha > Delete directory) o dejarla: no molesta.
+- Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
+
+QUÉ HAY DE NUEVO
+Ejercicios
+- Los vídeos se han cambiado por un visor 3D: 190 ejercicios (55 nuevos) y los movimientos del
+  calentamiento, a 60 imágenes por segundo si el móvil puede. Se gira con el dedo y tiene cámara
+  lenta, vistas y pantalla completa. La explicación también se puede escuchar en voz alta.
+  Antes ocupaban 14 MB; ahora, alrededor de 1 MB.
+- «Haz la serie conmigo»: la figura marca el ritmo y la app cuenta las repeticiones en voz alta.
+- 14 estiramientos guiados en 3D, elegidos según lo que hayas entrenado.
+- Máquinas: primero las que usas, y filtros por material (barra, mancuernas, polea...).
+- Muñeco claro o metálico, a tu gusto (Ajustes > Entreno).
+- Al crear un ejercicio propio puedes elegir qué animación lleva.
+- «Si está ocupada, prueba con»: ejercicios parecidos en cada ficha.
+- El botón «atrás» del móvil ya no saca de la app: cierra la ventana que tengas abierta.
+Entreno
+- Diez programas ya hechos, superseries, nota del entreno e imagen para compartir.
+- Compartir rutinas con un QR o un enlace.
+- En las máquinas eliges si apuntas el peso total o el de cada lado.
+Nutrición
+- 126 recetas propias, menú del día que cuadra con tus macros, mis platos y lista de la compra.
+- «Con lo que tengo»: marcas lo que hay en casa y te dice qué recetas puedes hacer y qué falta.
+- Lector de etiquetas: si un código de barras no está, haces una foto a la tabla nutricional. Se lee
+  dentro del móvil, gratis y sin enviar la foto. La primera vez descarga 9 MB.
+- El código de barras ya funciona también en iPhone.
+- Escribir o dictar lo que has comido, repetir lo de ayer, 167 alimentos nuevos y búsqueda de productos
+  de súper por su nombre o su marca.
+- Tu gasto real: compara lo que comes con tu peso y ajusta tus objetivos.
+Progreso
+- Músculos trabajados en 3D, medidas corporales y resumen del mes para compartir.
+- Calendario de entrenos, 32 logros y fotos de progreso (se guardan solo en el móvil).
+Tus datos
+- Descargar todo en Excel e importar entrenos de Hevy o Strong (Ajustes > Tus datos).
+
+LICENCIAS
+Todo lo de otros está en LICENCIAS.txt y en Ajustes > Acerca de. Son licencias que permiten usarlo
+gratis o cobrando, siempre que se mantengan esos créditos. No borres ese archivo.
+
+PARA CAMBIAR LA APP MÁS ADELANTE
+Si se modifica algún archivo, cambia también el número de VERSION al principio de sw.js para que los
+móviles descarguen lo nuevo.
