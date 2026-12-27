@@ -2314,6 +2314,10 @@ function syncText(){
     || `Sin conexión con tu cuenta (${mail}): todo se guarda en el móvil y se sube solo cuando vuelva la red.`;
 }
 
+/* En el iPhone, la app instalada abre Google en una ventana aparte y la respuesta se pierde al volver: se quedaba
+   pidiendo entrar una y otra vez. Ahí se entra con correo y contraseña. */
+const IOSAPP = navigator.standalone === true;
+const tienePass = u => ((u && u.providerData) || []).some(p => p && p.providerId === 'password');
 /* pantalla de entrada */
 const LG = {mode: 'in', busy: false, err: '', msg: ''};
 function showLogin(){
@@ -2330,14 +2334,15 @@ function renderLogin(){
    <h1>Nova<span class="lgy">lift</span></h1>
    <p class="lgsub">Entra para guardar tus entrenos, pesos y comidas en tu cuenta. Los tendrás en cualquier móvil.</p>
    ${privCheck()}
-   <button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
-   <div class="lgor"><span>o con tu correo</span></div>
+   ${IOSAPP ? `<p class="lgios">${up ? 'Crea tu cuenta con tu correo y la contraseña que quieras.' : '<b>¿Es tu primera vez?</b> Toca «Créala», abajo, y pon tu correo y la contraseña que quieras.'}</p>` : `<button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
+   <div class="lgor"><span>o con tu correo</span></div>`}
    <label class="f">Correo<input class="in" type="email" id="lgMail" autocomplete="email" inputmode="email" placeholder="tu@correo.com"></label>
    <label class="f">Contraseña<input class="in" type="password" id="lgPass" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Mínimo 6 caracteres' : 'Tu contraseña'}" data-enter="lgMailGo"></label>
    ${LG.err ? `<p class="err">${esc(LG.err)}</p>` : ''}${LG.msg ? `<p class="lgok">${esc(LG.msg)}</p>` : ''}
    <button class="btn pri big" data-a="lgMailGo"${LG.busy ? ' disabled' : ''}>${LG.busy ? '<span class="spin"></span>' : up ? 'Crear cuenta' : 'Entrar'}</button>
    <button class="link" data-a="lgSwitch">${up ? '¿Ya tienes cuenta? Entra' : '¿No tienes cuenta? Créala'}</button>
    ${up ? '' : '<button class="link" data-a="lgReset">¿Has olvidado la contraseña?</button>'}
+   ${IOSAPP ? '<details class="lgya"><summary>Ya tenía cuenta con Google</summary><p>En la app del iPhone, Google no puede entrar. Ponle una contraseña a tu cuenta y no perderás nada:</p><ol><li>Abre la página de Novalift en <b>Safari</b> (no desde el icono) y entra con Google.</li><li>Ve a <b>Ajustes › Tu cuenta › Poner contraseña</b>.</li><li>Vuelve aquí y entra con ese correo y esa contraseña.</li></ol></details>' : ''}
    <button class="link lgskip" data-a="lgSkip">Seguir sin cuenta (solo en este móvil)</button></div>`;
 }
 function loginErr(e){
@@ -2347,7 +2352,7 @@ function loginErr(e){
     'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Vuelve a pulsar o entra con tu correo.',
     'auth/operation-not-allowed': 'Ese método de acceso no está activado en Firebase (Authentication → Método de acceso).', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).',
     'auth/network-request-failed': 'Sin conexión. Conéctate a internet para entrar.', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.'}[c];
-  LG.busy = false; LG.err = m ?? ('No se ha podido entrar' + (c ? ` (${c})` : '') + '.'); LG.msg = '';
+  LG.busy = false; LG.err = IOSAPP && /email-already|credential|wrong-pass/.test(c) && m ? m + ' Si la creaste con Google, mira abajo «Ya tenía cuenta con Google».' : m ?? ('No se ha podido entrar' + (c ? ` (${c})` : '') + '.'); LG.msg = '';
   if ($('#login') && !$('#login').hidden) renderLogin(); else if (LG.err) toast(LG.err);
 }
 A.lgGoogle = async () => {
@@ -2387,10 +2392,29 @@ A.lgOut = async () => {
 function accountCard(){
   const u = SYNC.user;
   return `<section class="card" id="cuenta"><h2 class="sl">Tu cuenta</h2>${u
-    ? `<div class="row">Conectado como<span class="muted" style="text-align:right;overflow-wrap:anywhere">${esc(u.email || '')}</span></div><div class="btns"><button class="btn sec" data-a="exportData">Descargar mis datos</button><button class="btn sec" data-a="privOpen">Aviso de privacidad</button></div>
+    ? `<div class="row">Conectado como<span class="muted" style="text-align:right;overflow-wrap:anywhere">${esc(u.email || '')}</span></div><div class="btns"><button class="btn sec" data-a="exportData">Descargar mis datos</button>${tienePass(u) ? '' : '<button class="btn sec" data-a="pwOpen">Poner contraseña</button>'}<button class="btn sec" data-a="privOpen">Aviso de privacidad</button></div>
        <div class="btns"><button class="btn ghost" data-a="lgOut">Cerrar sesión</button><button class="btn ghost danger" data-a="delOpen">Eliminar mi cuenta</button></div>`
     : `<p class="muted">Sin cuenta, tus datos solo están en este móvil. Entra con Google o con tu correo para tenerlos a salvo y en cualquier dispositivo.</p><div class="btns"><button class="btn pri" data-a="lgOpen">Entrar o crear cuenta</button></div>`}</section>`;
 }
+/* contraseña para una cuenta creada con Google: sigue siendo la misma cuenta, con los mismos datos */
+function pwSheet(){
+  const u = SYNC.user; if (!u) return;
+  openSheet({kind: 'pw', cls: 'narrow', st: {p: '', busy: false, err: ''}, render: o => ({h: `<h2>Poner contraseña</h2>${xBtn}`,
+    b: `<p>Así también podrás entrar con <b>${esc(u.email || '')}</b> y esta contraseña. Hace falta en la app instalada del iPhone, donde Google no funciona. Tu cuenta y tus datos son los mismos.</p><label class="f">Contraseña nueva<input class="in" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" data-f="pwV" data-enter="pwGo" value="${esc(o.st.p)}"></label><p class="note">No pongas la de tu Gmail: elige otra.</p>${o.st.err ? `<p class="err">${esc(o.st.err)}</p>` : ''}`,
+    f: `<button class="btn pri" data-a="pwGo"${o.st.busy ? ' disabled' : ''}>${o.st.busy ? '<span class="spin"></span>' : 'Guardar'}</button>`})});
+}
+FI.pwV = (t, ev, o) => { o.st.p = t.value; };
+A.pwOpen = () => pwSheet();
+A.pwGo = async (t, ev, o) => {
+  const u = SYNC.user, s = o.st; if (!u || s.busy) return; if (s.p.length < 6) { s.err = 'Tiene que tener al menos 6 caracteres.'; renderSheet(o); return; }
+  s.busy = true; s.err = ''; renderSheet(o);
+  try { await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, s.p)); closeSheet(o); render(); toast('Contraseña guardada'); }
+  catch (e) {
+    const c = (e && e.code) || ''; s.busy = false;
+    s.err = /recent-login/.test(c) ? 'Por seguridad, cierra sesión, entra otra vez con Google y ponla en ese momento.' : /weak/.test(c) ? 'Es demasiado fácil. Prueba con otra más larga.' : /network/.test(c) ? 'Sin conexión. Conéctate a internet.' : /provider-already/.test(c) ? 'Tu cuenta ya tiene contraseña.' : 'No se ha podido guardar' + (c ? ` (${c})` : '') + '.'; renderSheet(o);
+  }
+};
+SECTIONS.push({t: 'Poner contraseña a tu cuenta', k: 'contraseña clave cuenta google iphone entrar', ic: 'user', fn: () => { go('ajustes'); jumpTo('cuenta'); if (SYNC.user && !tienePass(SYNC.user)) pwSheet(); }});
 const ajSolo = VIEWS.ajustes;
 const SETD = '<div class="set" style="display:flex;flex-direction:column;gap:14px">';
 VIEWS.ajustes = () => ajSolo().replace(SETD, SETD + accountCard());
@@ -2682,7 +2706,7 @@ A.pvNo = async () => {
 const DELK = 'novalift-eliminada';
 function delSheet(){
   const u = SYNC.user; if (!u) return;
-  const goo = (u.providerData || []).some(p => p && p.providerId === 'google.com');
+  const goo = (u.providerData || []).some(p => p && p.providerId === 'google.com') && !(IOSAPP && tienePass(u));
   openSheet({kind: 'del', cls: 'narrow', st: {goo, pass: '', busy: false, err: ''}, render: o => ({h: `<h2>Eliminar mi cuenta</h2>${xBtn}`,
     b: `<p>Se borrarán <b>para siempre</b> tu cuenta (${esc(u.email || '')}) y todo lo guardado en ella: entrenos, pesos, comidas, perfil, pasos y avisos. No se puede deshacer.</p>
     <p class="note">Si quieres conservar algo, descarga antes tus datos.</p>
@@ -2696,6 +2720,7 @@ A.delOpen = () => delSheet();
 A.delGo = async (t, ev, o) => {
   const u = SYNC.user; if (!u || o.st.busy) return;
   if (!o.st.goo && !o.st.pass) { o.st.err = 'Escribe tu contraseña.'; renderSheet(o); return; }
+  if (o.st.goo && IOSAPP) { o.st.err = 'En la app del iPhone, Google no puede confirmar que eres tú. Ponle antes una contraseña a tu cuenta, en Ajustes › Tu cuenta.'; renderSheet(o); return; }
   o.st.busy = true; o.st.err = ''; renderSheet(o);
   /* 1. confirmar que eres tú (Firebase lo exige para borrar una cuenta) */
   try {
@@ -5788,7 +5813,7 @@ function preCard(d, day, filas){
 SECTIONS.push({t: 'Preentreno', k: 'preentreno pre entreno antes de entrenar que comer tomar energia hidratos miel crema de arroz cafe cafeina', ic: 'pre', fn: () => { go('nutricion'); preSheet(ds()); }});
 
 /* ===== novedades de la versión y licencias ===== */
-const NOV_V = '12.1', NOV_LS = 'novalift-novedades';
+const NOV_V = '12.2', NOV_LS = 'novalift-novedades';
 const NOVS = [
   ['libro', 'La guía, dentro de la app', 'Todo lo que puedes hacer con Novalift, con imágenes. Está en Ajustes: ábrela o descárgala en PDF.', () => { go('ajustes'); jumpTo('guia'); }],
   ['pre', 'Preentreno a tu medida', 'Dile qué vas a entrenar y cuánto falta: te propone qué tomar, con cantidades para tu peso, y lo apuntas con un toque.', () => { go('nutricion'); preSheet(ds()); }],

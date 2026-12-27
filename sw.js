@@ -1,5 +1,5 @@
 /* Novalift: funciona sin conexión. Cambia VERSION al subir una versión nueva. */
-const VERSION = 'novalift-12-1';
+const VERSION = 'novalift-12-2';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'm3d.js', 'm3d.bin', 'mini.webp', 'recetas.js', 'LICENCIAS.txt', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png', 'icons/badge-96.png'];
 /* lector de etiquetas y de códigos (archivos lector*): se guarda la primera vez que se usa y no se vuelve a descargar.
    Si cambias alguno de esos archivos, sube también el número de LECTOR. */
