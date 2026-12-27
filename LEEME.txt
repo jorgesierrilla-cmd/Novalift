@@ -1,9 +1,9 @@
-NOVALIFT · versión 10
+NOVALIFT · versión 11
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v10.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v11.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v10 pulsa Ctrl+A para seleccionar los 21 archivos y arrástralos a la
+3. Dentro de la carpeta Novalift-v11 pulsa Ctrl+A para seleccionar los 21 archivos y arrástralos a la
    página. Importante: arrastra los archivos, no la carpeta.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
@@ -14,35 +14,28 @@ CÓMO ACTUALIZAR (un solo paso)
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Entreno
-- Editar un entreno de otro día: añadir ejercicios o series, cambiar pesos o borrar. Está en «Esta
-  semana» (toca el día), en el calendario y en cada entreno del historial.
-- Apuntar un entreno de un día que se te pasó, desde una de tus rutinas o vacío.
-- Si te olvidas de terminar, el entreno se guarda solo cuando llevas una hora sin apuntar nada, con lo
-  que ya habías hecho. El tiempo se cambia en Ajustes > Entreno (o se desactiva).
-- 26 máquinas y ejercicios nuevos, con su animación 3D, consejos, errores, pesos y rangos: curl de
-  bíceps sentado, curl en polea alta, press de pecho ancho de discos, press en polea, tracción
-  vertical, jalón de discos, remo bajo de discos, pullover, remo en multipower, extensión lumbar, press de
-  hombros de discos, sentadilla con cinturón, zancada en multipower, femoral de pie, hip thrust en
-  multipower, cadera de pie (abducción y extensión), peso muerto en máquina, rumano en multipower,
-  gemelos en multipower, gemelos sentado con piernas estiradas, rotación de torso, abdominal total,
-  ciclo indoor, bici reclinada y cinta curva. En total, 216 ejercicios.
-- Cada máquina dice el nombre que suele llevar escrito (Arm Curl, Low Row…) y se puede buscar por él.
-- Otros deportes (pádel, fútbol, senderismo…) y sesiones de movilidad para los días de descanso.
-Rangos de fuerza
-- Cada ejercicio tiene su propia escala, según tu peso y tu sexo. Antes las máquinas usaban una cuenta
-  demasiado fácil: por eso los fondos en máquina daban Platino.
-- El rango de un músculo es la media de tus mejores ejercicios. Pesan más los que mejor lo miden, y
-  solo con máquinas no se pasa de Oro.
-- Es normal que algún rango baje al actualizar: tu fuerza es la misma, ha cambiado la vara de medir.
-Nutrición
-- Recetas desde una captura, una foto o un texto copiado: se guardan solas con ingredientes, calorías,
-  macros y pasos. La imagen se lee dentro del móvil y no se envía a ningún sitio.
-- En Android, «Compartir > Novalift» desde la galería o el navegador.
-- Tus recetas salen en el recetario con las demás y entran en los menús.
-- Menú de la semana con la lista de la compra ya sumada.
-- 26 alimentos nuevos de cocina (harinas, nata, masas, siropes…). En total, 383.
+Ejercicios en 3D corregidos (revisados todos)
+- Pistol squat: el pie que va en el aire ya no sale del revés.
+- Las puntas de los pies miran un poco hacia fuera, en la misma dirección que las rodillas. Antes
+  miraban hacia dentro. Se nota sobre todo en la sentadilla sumo y en el peso muerto sumo.
+- Pino, flexiones en pino y pino libre: manos y piernas bien colocadas.
+- Sentadilla frontal: la barra se sujeta con los brazos cruzados y los codos altos.
+- Codos, antebrazos y muñecas en extensiones de tríceps, press francés, patada de tríceps, pájaros,
+  press de hombros de discos, press landmine, curl concentrado, hip thrust y varios estiramientos.
+- Sin tirones: varios brazos daban un giro brusco al estirarse del todo.
+24 máquinas y ejercicios nuevos, con su animación 3D, consejos, errores y pesos
+- Pecho: press tumbado en máquina y contractora con almohadillas.
+- Espalda: remo en T con pecho apoyado, remo a una mano en máquina de discos y jalón a una mano.
+- Hombro: press de pie con palancas, elevaciones laterales de pie, remo al mentón en polea, elevación
+  frontal en polea y encogimientos en máquina.
+- Tríceps: extensión sobre la cabeza en máquina.
+- Pierna: sentadilla en V, prensa vertical, sentadilla sissy en banco y búlgara en multipower.
+- Femoral y glúteo: curl femoral de rodillas, banco GHD, hip thrust de pie e hiperextensión inversa.
+- Gemelo y tibial: gemelos en burro y tibial en máquina.
+- Abdomen: flexión lateral en banco y crunch en banco declinado.
+- Cardio: step de pedales.
+En total, 240 ejercicios.
 
 ARCHIVOS
-- 21 archivos: 20 que ya tenías y uno nuevo, lector-texto.js.
+- Los mismos 21 archivos de siempre. Ninguno nuevo.
 - Licencias en LICENCIAS.txt.
