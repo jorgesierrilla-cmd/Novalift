@@ -30,6 +30,10 @@ recetas, dibujos y textos) es propio de Novalift.
    https://opendatacommons.org/licenses/odbl/1-0/
    Contenido: Database Contents License 1.0
 
+   Lista de alimentos de la app (los que no se escanean): valores aproximados y orientativos,
+   puestos a mano tomando como guía tablas públicas (BEDCA y USDA) y etiquetas típicas en España.
+   No son datos oficiales.
+
 6. CUENTA Y AVISOS
    Firebase JavaScript SDK · Copyright Google LLC · licencia Apache 2.0
    Se descarga de los servidores de Google; no va dentro de la app.

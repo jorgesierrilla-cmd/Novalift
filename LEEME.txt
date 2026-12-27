@@ -1,9 +1,9 @@
-NOVALIFT · versión 11
+NOVALIFT · versión 12.1
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v11.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v12.1.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v11 pulsa Ctrl+A para seleccionar los 21 archivos y arrástralos a la
+3. Dentro de la carpeta Novalift-v12.1 pulsa Ctrl+A para seleccionar los 22 archivos y arrástralos a la
    página. Importante: arrastra los archivos, no la carpeta.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
@@ -14,28 +14,23 @@ CÓMO ACTUALIZAR (un solo paso)
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Ejercicios en 3D corregidos (revisados todos)
-- Pistol squat: el pie que va en el aire ya no sale del revés.
-- Las puntas de los pies miran un poco hacia fuera, en la misma dirección que las rodillas. Antes
-  miraban hacia dentro. Se nota sobre todo en la sentadilla sumo y en el peso muerto sumo.
-- Pino, flexiones en pino y pino libre: manos y piernas bien colocadas.
-- Sentadilla frontal: la barra se sujeta con los brazos cruzados y los codos altos.
-- Codos, antebrazos y muñecas en extensiones de tríceps, press francés, patada de tríceps, pájaros,
-  press de hombros de discos, press landmine, curl concentrado, hip thrust y varios estiramientos.
-- Sin tirones: varios brazos daban un giro brusco al estirarse del todo.
-24 máquinas y ejercicios nuevos, con su animación 3D, consejos, errores y pesos
-- Pecho: press tumbado en máquina y contractora con almohadillas.
-- Espalda: remo en T con pecho apoyado, remo a una mano en máquina de discos y jalón a una mano.
-- Hombro: press de pie con palancas, elevaciones laterales de pie, remo al mentón en polea, elevación
-  frontal en polea y encogimientos en máquina.
-- Tríceps: extensión sobre la cabeza en máquina.
-- Pierna: sentadilla en V, prensa vertical, sentadilla sissy en banco y búlgara en multipower.
-- Femoral y glúteo: curl femoral de rodillas, banco GHD, hip thrust de pie e hiperextensión inversa.
-- Gemelo y tibial: gemelos en burro y tibial en máquina.
-- Abdomen: flexión lateral en banco y crunch en banco declinado.
-- Cardio: step de pedales.
-En total, 240 ejercicios.
+La guía, dentro de la app
+- En Ajustes, arriba del todo: abrirla o descargarla en PDF. También sale al buscar «guía» con la lupa.
+- Se descarga solo cuando alguien la abre; después funciona sin conexión.
+Preentreno (en Nutrición, aparte de las comidas)
+- Eliges qué vas a entrenar (calistenia, fuerza pesada, pesas, bici o correr, deporte intenso o algo
+  suave) y cuánto falta: 15-30 minutos, 1 hora o 2-3 horas.
+- Te propone hasta 3 opciones a la vez, con cantidades para tu peso, y puedes ver otras. Hay 25.
+- Se apunta con un toque y cuenta en las calorías del día. Se puede deshacer.
+- Si has comido hace poco, te dice que seguramente no necesitas nada más.
+- Filtros: sin lácteos, sin gluten y vegano.
+Cambios pequeños
+- Alimento nuevo: crema de arroz. Ya son 384.
+- Quitadas las marcas de máquinas de las palabras ocultas del buscador.
+- En Ajustes se explica mejor de dónde salen los valores de los alimentos.
+Si vienes de la versión 10, este zip ya incluye todo lo de la 11 y la 12 (ejercicios en 3D corregidos y 24
+máquinas nuevas). No hace falta subirlas antes.
 
 ARCHIVOS
-- Los mismos 21 archivos de siempre. Ninguno nuevo.
+- Los 21 archivos de siempre y uno nuevo: guia.pdf (la guía).
 - Licencias en LICENCIAS.txt.

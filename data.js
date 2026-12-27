@@ -3,7 +3,7 @@
    Alimentos (por 100 g o 100 ml): [id, nombre, categoría, kcal, proteína, hidratos (sin fibra, criterio de etiqueta UE),
    azúcares, fibra, grasa, saturada, sal, NOVA 1-4, marcas, raciones]
    Marcas: a azúcar añadido / azúcares libres, l bebida (por 100 ml), x alcohol, F frito.
-   Valores aproximados a partir de tablas de composición (BEDCA, USDA) y etiquetas típicas en España. */
+   Valores aproximados y orientativos, puestos a mano tomando como guía tablas públicas (BEDCA, USDA) y etiquetas típicas en España. */
 window.GYMDATA = {
 groups: [['pecho','Pecho'],['espalda','Espalda'],['hombro','Hombro'],['biceps','Bíceps'],['triceps','Tríceps'],['cuad','Cuádriceps'],['isq','Isquios y glúteo'],['gemelo','Gemelo'],['core','Abdomen'],['cardio','Cardio']],
 eq: {maq:'Máquina', pol:'Polea', bar:'Barra', man:'Mancuernas', mp:'Multipower', pc:'Peso corporal', car:'Cardio', sue:'Suelo', bfi:'Barra fija', par:'Paralelas'},
@@ -14,11 +14,11 @@ ex: [
 ['pbi','Press inclinado con barra','pecho','bar','w',2.5,'pec delt','tri',''],
 ['pbm','Press banca con mancuernas','pecho','man','w',2,'pec','delt tri','press plano'],
 ['pim','Press inclinado con mancuernas','pecho','man','w',2,'pec delt','tri',''],
-['ppm','Press plano en máquina','pecho','maq','w',5,'pec','delt tri','chest press technogym pure strength pecho maquina'],
-['pic','Press inclinado en máquina','pecho','maq','w',5,'pec delt','tri','technogym binom convergente'],
+['ppm','Press plano en máquina','pecho','maq','w',5,'pec','delt tri','chest press pure strength pecho maquina'],
+['pic','Press inclinado en máquina','pecho','maq','w',5,'pec delt','tri','binom convergente'],
 ['pdm','Press declinado en máquina','pecho','maq','w',5,'pec','tri delt',''],
 ['pmp','Press banca en multipower','pecho','mp','w',2.5,'pec','delt tri','smith'],
-['pec','Peck deck (aperturas en máquina)','pecho','maq','w',5,'pec','delt','contractora pec deck pectoral fly technogym selection dual'],
+['pec','Peck deck (aperturas en máquina)','pecho','maq','w',5,'pec','delt','contractora pec deck pectoral fly selection dual'],
 ['cpo','Cruce de poleas','pecho','pol','w',2.5,'pec','delt','crossover aperturas'],
 ['apm','Aperturas con mancuernas','pecho','man','w',2,'pec','delt',''],
 ['fon','Fondos en paralelas','pecho','par','bw',2.5,'pec tri','delt','dips','gc'],
@@ -38,7 +38,7 @@ ex: [
 ['hip','Hiperextensiones lumbares','espalda','pc','bw',2.5,'lumb glu','ham','banco lumbar'],
 ['pmi','Press militar con barra','hombro','bar','w',2.5,'delt','tri trap',''],
 ['phm','Press de hombro con mancuernas','hombro','man','w',2,'delt','tri','press militar'],
-['phq','Press militar en máquina','hombro','maq','w',5,'delt','tri','shoulder press technogym hombro'],
+['phq','Press militar en máquina','hombro','maq','w',5,'delt','tri','shoulder press hombro'],
 ['elm','Elevaciones laterales con mancuernas','hombro','man','w',1,'delt','trap',''],
 ['elq','Elevaciones laterales en máquina (sentado)','hombro','maq','w',2.5,'delt','trap','sentado palanca'],
 ['elp','Elevación lateral en polea (unilateral)','hombro','pol','w',2.5,'delt','trap','cable'],
@@ -208,7 +208,7 @@ ex: [
 ['trv','Tracción vertical en máquina','espalda','maq','w',5,'lat','mid bic deltp','vertical traction jalon palancas convergente'],
 ['jad','Jalón en máquina de discos','espalda','maq','w',5,'lat','mid bic','pulldown iso lateral hammer palanca'],
 ['rbd','Remo bajo en máquina de discos','espalda','maq','w',5,'lat mid','bic deltp','low row pure strength hammer'],
-['pum','Pullover en máquina','espalda','maq','w',5,'lat','pec tri','pullover nautilus dorsal'],
+['pum','Pullover en máquina','espalda','maq','w',5,'lat','pec tri','pullover dorsal'],
 ['rmp','Remo en multipower','espalda','mp','w',2.5,'mid lat','bic deltp lumb','smith remo inclinado barra guiada'],
 ['elu','Extensión lumbar en máquina','espalda','maq','w',5,'lumb','glu','lower back back extension lumbares espalda baja'],
 ['phd','Press de hombros en máquina de discos','hombro','maq','w',5,'delt','tri','shoulder press convergente hammer discos'],
@@ -894,6 +894,7 @@ foods: [
 ['g42','Harina de arroz','cereal',360,6.5,79,0.2,2,1,0.3,0,1,'','1 cucharada:10'],
 ['g43','Obleas de arroz','cereal',340,5.5,78,1,1.5,0.5,0.1,1.2,1,'','1 oblea:9'],
 ['g44','Obleas para empanadillas','cereal',300,8,55,1.5,2.5,5.5,1.5,1.3,3,'','1 oblea:15'],
+['g47','Crema de arroz (en polvo)','cereal',362,7,80,0.3,1.2,0.8,0.2,0.01,1,'','1 cucharada:10|1 ración:50'],
 ['g46','Pan brioche','cereal',330,9,48,9,2,11,3.5,1.1,4,'a','1 pan:60|1 rebanada:35'],
 ['n16','Harina de almendra','fseco',600,22,8,4,12,52,4,0.03,1,'','1 cucharada:10'],
 ['o17','Aceite de coco','aceite',892,0,0,0,0,99,86,0,2,'','1 cucharada:10'],

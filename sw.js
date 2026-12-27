@@ -1,5 +1,5 @@
 /* Novalift: funciona sin conexión. Cambia VERSION al subir una versión nueva. */
-const VERSION = 'novalift-11';
+const VERSION = 'novalift-12-1';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'm3d.js', 'm3d.bin', 'mini.webp', 'recetas.js', 'LICENCIAS.txt', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png', 'icons/badge-96.png'];
 /* lector de etiquetas y de códigos (archivos lector*): se guarda la primera vez que se usa y no se vuelve a descargar.
    Si cambias alguno de esos archivos, sube también el número de LECTOR. */
@@ -24,6 +24,11 @@ self.addEventListener('fetch', e => {
   if (!own && !font) return;
   if (own && /\/lector[^/]*$/.test(url.pathname)) {
     e.respondWith(caches.open(LECTOR).then(async c => (await c.match(req, {ignoreSearch: true})) || fetch(req).then(r => { if (r && r.status === 200) c.put(req, r.clone()); return r; })));
+    return;
+  }
+  /* la guía (PDF) pesa: se descarga la primera vez que se abre y queda guardada hasta la próxima versión */
+  if (own && url.pathname.endsWith('/guia.pdf')) {
+    e.respondWith(caches.open(VERSION).then(async c => (await c.match('guia.pdf')) || fetch('guia.pdf', {cache: 'no-cache'}).then(r => { if (r && r.status === 200) c.put('guia.pdf', r.clone()); return r; })));
     return;
   }
   e.respondWith(caches.open(VERSION).then(async c => {

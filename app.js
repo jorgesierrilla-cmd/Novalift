@@ -93,7 +93,7 @@ const TYPES = {w: 'Peso × repeticiones', bw: 'Peso corporal (+ lastre)', as: 'A
 const COLS = {w: [['kg', 'kg'], ['r', 'Reps']], bw: [['kg', '+kg'], ['r', 'Reps'], ['rx', 'Extra']], as: [['kg', '−kg'], ['r', 'Reps']], t: [['s', 'Seg']], c: [['min', 'Min'], ['km', 'Km']]};
 const REQ = {w: 'r', bw: 'r', as: 'r', t: 's', c: 'min'};
 const STYPES = [['n', 'Normal'], ['w', 'Calentamiento'], ['d', 'Drop set'], ['f', 'Al fallo']];
-const MEALS = [['des', 'Desayuno'], ['com', 'Comida'], ['mer', 'Merienda'], ['cen', 'Cena'], ['otr', 'Otros']];
+const MEALS = [['des', 'Desayuno'], ['com', 'Comida'], ['mer', 'Merienda'], ['cen', 'Cena'], ['otr', 'Otros'], ['pre', 'Preentreno']];
 const MN = Object.fromEntries(MEALS);
 const CATS = {carne: 'Carne', pescado: 'Pescado y marisco', huevo: 'Huevos', lacteo: 'Lácteos', cereal: 'Cereales y pan', tuberculo: 'Tubérculos', legumbre: 'Legumbres', fruta: 'Fruta', verdura: 'Verdura', fseco: 'Frutos secos y semillas', aceite: 'Aceites y grasas', dulce: 'Dulces', bebida: 'Bebidas', plato: 'Platos', snack: 'Snacks', salsa: 'Salsas', suplemento: 'Suplementos'};
 const VT = {g: 'Saludable', a: 'Con moderación', r: 'Poco recomendable'};
@@ -949,11 +949,14 @@ function vNutricion(){
   let h = `<div class="gsrow"><button class="gsbar" data-a="fSearch">${ic('search')}<span>Busca un alimento</span></button><button class="gsscan" data-a="offGo" aria-label="Escanear código de barras">${ic('barcode')}<span>Escanear</span></button></div><div class="chips acc4"><button class="pill" data-a="txGo">${ic('mic')}Escribir</button><button class="pill" data-a="recHub">${ic('recipe')}Recetas</button><button class="pill" data-a="offTab">${ic('tabla')}Leer etiqueta</button><button class="pill" data-a="recMine">${ic('food')}Mis platos</button><button class="pill" data-a="recShop">${ic('cart')}Compra</button></div>`;
   h += `<div class="datenav"><button class="icb" data-a="nDay" data-d="-1" aria-label="Día anterior">${ic('left')}</button><button class="dlab" data-a="nToday">${esc(fday(d))}</button><button class="icb" data-a="nDay" data-d="1" aria-label="Día siguiente"${d >= today ? ' disabled' : ''}>${ic('right')}</button></div>`;
   h += `<section class="card nsum">${dish(t.k, g.k)}<div class="mac">${macroRow('Proteína', t.p, g.p, '#4c8dff')}${macroRow('Hidratos', t.c, g.c, 'var(--acc)')}${macroRow('Grasas', t.f, g.f, 'var(--grn)')}</div>${t.k > 0 ? qualityRow(t) : ''}<button class="link goalbtn" data-a="goals">${g.src === 'prov' ? 'Objetivo provisional: calcula el tuyo' : 'Cambiar objetivos'}</button></section>`;
+  const filas = (list, mk) => list.map(e => { const v = scale(e.f, e.g), r = rate(e.f); return `<button class="ent" data-a="fEdit" data-m="${mk}" data-k="${esc(e.k)}"><span class="vd v-${r.v}" title="${VT[r.v]}"></span><span class="en">${esc(e.n)}<small>${n0(e.g)} ${e.f.l ? 'ml' : 'g'} · P ${n1(v.p)} · H ${n1(v.c)} · G ${n1(v.f)}</small></span><span class="ek">${n0(v.k)}<small>kcal</small></span></button>`; }).join('');
+  h += preCard(d, day, filas);
   h += sl('Comidas', '', 'comidas');
   const ayer = (dayObj(addD(d, -1)).m || {});
   for (const [mk, ml] of MEALS) {
+    if (mk === 'pre') continue; /* va en su propia tarjeta */
     const list = (day.m && day.m[mk]) || [], k = list.reduce((a, e) => a + scale(e.f, e.g).k, 0);
-    h += `<section class="meal"><div class="mealh"><h3>${ml}</h3>${list.length ? `<span class="muted">${n0(k)} kcal</span>` : ''}<button class="icb" data-a="mealMenu" data-m="${mk}" aria-label="Más opciones de ${ml.toLowerCase()}">${ic('more', 1)}</button><button class="icb mas" data-a="fAdd" data-m="${mk}" aria-label="Añadir a ${ml.toLowerCase()}">${ic('plus')}</button></div>${list.length ? list.map(e => { const v = scale(e.f, e.g), r = rate(e.f); return `<button class="ent" data-a="fEdit" data-m="${mk}" data-k="${esc(e.k)}"><span class="vd v-${r.v}" title="${VT[r.v]}"></span><span class="en">${esc(e.n)}<small>${n0(e.g)} ${e.f.l ? 'ml' : 'g'} · P ${n1(v.p)} · H ${n1(v.c)} · G ${n1(v.f)}</small></span><span class="ek">${n0(v.k)}<small>kcal</small></span></button>`; }).join('') : (ayer[mk] || []).length ? `<button class="rep" data-a="mealAyer" data-m="${mk}">${ic('copy')}<span>Repetir lo de ayer<small>${esc(ayer[mk].map(e => e.n).join(', '))}</small></span><b>${n0(ayer[mk].reduce((a, e) => a + scale(e.f, e.g).k, 0))} kcal</b></button>` : ''}</section>`;
+    h += `<section class="meal"><div class="mealh"><h3>${ml}</h3>${list.length ? `<span class="muted">${n0(k)} kcal</span>` : ''}<button class="icb" data-a="mealMenu" data-m="${mk}" aria-label="Más opciones de ${ml.toLowerCase()}">${ic('more', 1)}</button><button class="icb mas" data-a="fAdd" data-m="${mk}" aria-label="Añadir a ${ml.toLowerCase()}">${ic('plus')}</button></div>${list.length ? filas(list, mk) : (ayer[mk] || []).length ? `<button class="rep" data-a="mealAyer" data-m="${mk}">${ic('copy')}<span>Repetir lo de ayer<small>${esc(ayer[mk].map(e => e.n).join(', '))}</small></span><b>${n0(ayer[mk].reduce((a, e) => a + scale(e.f, e.g).k, 0))} kcal</b></button>` : ''}</section>`;
   }
   h += recStrip();
   const cr = day.cr, wa = day.wa || 0, wg = S.set.water || 2500, stk = creaStreak();
@@ -985,7 +988,7 @@ function vAjustes(){
    <li><b>Suma</b> la proteína, la fibra, las grasas insaturadas (aceite de oliva, frutos secos, pescado azul) y ser fruta, verdura o legumbre.</li>
    <li><b>Las calorías no restan.</b> Si un alimento es muy calórico solo te aviso para que cuides la ración.</li>
    <li>Lo que lleva alcohol sale siempre como poco recomendable.</li></ul>
-   <p class="note" style="margin-top:8px">Los valores de la base son aproximados (tablas BEDCA y USDA y etiquetas típicas en España). Para un producto concreto, lo más exacto es la foto de su etiqueta.</p></section>
+   <p class="note" style="margin-top:8px">Los valores de los alimentos de la lista son aproximados y orientativos: están puestos a mano tomando como guía tablas públicas (BEDCA y USDA) y etiquetas típicas en España, y no son datos oficiales. Los productos escaneados vienen de Open Food Facts. Para un producto concreto, lo más exacto es su etiqueta.</p></section>
   <section class="card"><h2 class="sl">Avisos del cronómetro</h2><p class="muted">Suenan y vibran con la app abierta. Si bloqueas el móvil o cambias de app, el navegador puede retrasar el aviso; al volver verás el tiempo real. Con «Pantalla encendida» el móvil no se apaga durante el entreno si tu navegador lo permite.</p></section></div>`;
 }
 const restOpts = sel => { sel = +sel; const arr = RESTS.includes(sel) ? RESTS : [...RESTS, sel].sort((a, b) => a - b); return arr.map(s => `<option value="${s}"${sel === s ? ' selected' : ''}>${s ? mmss(s) : 'Sin temporizador'}</option>`).join(''); };
@@ -2587,7 +2590,7 @@ function vAjustesNova(){
    <li><b>Suma</b> la proteína, la fibra, las grasas insaturadas (aceite de oliva, frutos secos, pescado azul) y ser fruta, verdura o legumbre.</li>
    <li><b>Las calorías no restan.</b> Si un alimento es muy calórico solo te aviso para que cuides la ración.</li>
    <li>Lo que lleva alcohol sale siempre como poco recomendable.</li></ul>
-   <p class="note" style="margin-top:8px">Los valores de la base son aproximados (tablas BEDCA y USDA y etiquetas típicas en España). Para un producto concreto, lo más exacto es buscarlo por su código de barras o hacer una foto a su etiqueta.</p></section></div>`;
+   <p class="note" style="margin-top:8px">Los valores de los alimentos de la lista son aproximados y orientativos: están puestos a mano tomando como guía tablas públicas (BEDCA y USDA) y etiquetas típicas en España, y no son datos oficiales. Los productos escaneados vienen de Open Food Facts. Para un producto concreto, lo más exacto es buscarlo por su código de barras o hacer una foto a su etiqueta.</p></section></div>`;
 }
 VIEWS.ajustes = vAjustesNova;
 SECTIONS.push({t: 'Avisos y recordatorios', k: 'avisos notificaciones recordatorio creatina agua proteina', ic: 'bell', fn: () => { go('ajustes'); jumpTo('avisos'); }},
@@ -4274,7 +4277,7 @@ A.mrDel = async (t, ev, o) => { if (!await ask({t: '¿Borrar este plato?', m: 'L
 /* ----- menú de cada comida: guardar como plato, copiar, vaciar ----- */
 A.mealMenu = t => {
   const mk = t.dataset.m, d = NV.date, list = (dayObj(d).m || {})[mk] || [], ay = ((dayObj(addD(d, -1)).m || {})[mk] || []);
-  menu(MN[mk], [ay.length ? {l: 'Repetir lo de ayer', ic: 'copy', fn: () => mealCopy(addD(d, -1), d, mk)} : null, list.length ? {l: 'Guardar como plato', ic: 'recipe', fn: () => mrSheet({id: '', n: '', rac: 1, ing: list.map(e => ({f: e.fid || 'e' + e.k, n: e.n, g: e.g, m: e.f})), pas: ''})} : null, list.length && d !== ds() ? {l: 'Copiar a hoy', ic: 'copy', fn: () => mealCopy(d, ds(), mk)} : null, {l: 'Buscar una receta', ic: 'food', fn: () => recHub('r', {tag: RMK[mk]})}, list.length ? {l: 'Vaciar esta comida', ic: 'trash', danger: true, fn: () => { const day = ensureDay(d), old = day.m[mk]; day.m[mk] = []; saveD(day); render(); toast(`${MN[mk]}: vacía`, () => { day.m[mk] = old; saveD(day); render(); }); }} : null].filter(Boolean));
+  menu(MN[mk], [ay.length ? {l: 'Repetir lo de ayer', ic: 'copy', fn: () => mealCopy(addD(d, -1), d, mk)} : null, list.length ? {l: 'Guardar como plato', ic: 'recipe', fn: () => mrSheet({id: '', n: '', rac: 1, ing: list.map(e => ({f: e.fid || 'e' + e.k, n: e.n, g: e.g, m: e.f})), pas: ''})} : null, list.length && d !== ds() ? {l: 'Copiar a hoy', ic: 'copy', fn: () => mealCopy(d, ds(), mk)} : null, {l: 'Buscar una receta', ic: 'food', fn: () => recHub('r', {tag: RMK[mk]})}, list.length ? {l: mk === 'pre' ? 'Vaciar el preentreno' : 'Vaciar esta comida', ic: 'trash', danger: true, fn: () => { const day = ensureDay(d), old = day.m[mk]; day.m[mk] = []; saveD(day); render(); toast(mk === 'pre' ? 'Preentreno vaciado' : `${MN[mk]}: vacía`, () => { day.m[mk] = old; saveD(day); render(); }); }} : null].filter(Boolean));
 };
 function mealCopy(a, b, mk){ const src = ((dayObj(a).m || {})[mk] || []); if (!src.length) return; const day = ensureDay(b), ks = []; for (const e of src) { const n = {...clone(e), k: uid()}; ks.push(n.k); day.m[mk].push(n); } saveD(day); NV.date = b; render(); toast(`${MN[mk]}: copiado`, () => { day.m[mk] = day.m[mk].filter(e => !ks.includes(e.k)); saveD(day); render(); }); }
 A.mealAyer = t => mealCopy(addD(NV.date, -1), NV.date, t.dataset.m);
@@ -4688,7 +4691,7 @@ const TXU = {kg: 1000, kilo: 1000, kilos: 1000, g: 1, gr: 1, grs: 1, gramo: 1, g
 /* gramos de cada medida casera cuando el alimento no trae la suya */
 const TXM = {cucharadita: 5, cucharada: 12, cuchara: 12, vaso: 200, vasito: 100, taza: 200, plato: 250, platazo: 350, bol: 250, tazon: 300, punado: 30, rebanada: 30, loncha: 20, rodaja: 20, lata: 80, bote: 200, onza: 10, filete: 130, cazo: 30, cacito: 30, scoop: 30, medida: 30, trozo: 60, racion: 0, pieza: 0, unidad: 0, tarrina: 125, copa: 120, cana: 200, tercio: 330, botellin: 200, botella: 330, sobre: 0, barrita: 0, pechuga: 150, lomo: 125, racimo: 150, cuna: 40, brick: 200, bola: 60, muslo: 90, yogur: 125, pizca: 1, chorro: 8, chorrito: 6};
 /* palabras del día a día → alimento de la base. «crudo/cocido:tope»: hasta esos gramos se entiende en crudo */
-const TXA = {}; 'pollo:c02|pechuga:c02|pechuga de pollo:c02|pollo a la plancha:c02|filete de pollo:c02|pollo asado:c04|pavo:c05|fiambre de pavo:c06|pavo en lonchas:c06|jamon:c08|jamon serrano:c08|jamon york:c07|jamon cocido:c07|york:c07|ternera:c14|filete de ternera:c14|filete:c14|carne picada:c15|hamburguesa:c16|cerdo:c17|lomo:c17|lomo de cerdo:c17|salmon:p01|merluza:p02|bacalao:p03|dorada:p04|lubina:p04|atun:p06|atun al natural:p06|sardina:p08|caballa:p09|gamba:p10|langostino:p10|huevo:h01|huevo cocido:h01|huevo frito:h01|clara:h02|leche:l02|leche entera:l01|leche desnatada:l03|yogur:l06|yogur griego:l08|yogur proteico:l10|yogur de proteina:l10|queso batido:l12|queso fresco batido:l12|queso fresco:l13|queso:l17|mantequilla:l21|arroz:g01/g02:120|arroz integral:g03/g04:120|pasta:g05/g06:140|macarron:g05/g06:140|espagueti:g05/g06:140|avena:g08|copo de avena:g08|pan:g09|pan integral:g10|pan de molde:g12|tostada:g10|tostada integral:g10|tortita:g13|tortita de arroz:g13|tortita de maiz:g14|cereal:g16|galleta:g20|patata:t02|patata cocida:t02|patata frita:t04|boniato:t03|lenteja:e01/e02:90|garbanzo:e03/e04:90|alubia:e05/e06:90|judia blanca:e05/e06:90|plato de lenteja:x03|lenteja con chorizo:x04|platano:f01|banana:f01|aguacate:f16|datil:f17|tomate:v04|tomate frito:o05|pimiento:v06|maiz:v16|ensalada:v21|pure de verdura:v20|aceite:o01|aceite de oliva:o01|aove:o01|mayonesa:o03|cafe:b01|cafe solo:b01|cafe con leche:b02|cortado:b02|te:b03|infusion:b03|refresco:b04|refresco zero:b05|refresco de cola:b04|zumo:b07|zumo de naranja:b06|cerveza:b10|cana:b10|tercio:b10|vino:b12|copa de vino:b12|chocolate:d05|chocolate negro:d04|crema de cacao:d06|helado:d07|miel:d02|azucar:d01|mermelada:d03|proteina:s01|whey:s01|batido de proteina:s01|proteina en polvo:s01|barrita de proteina:s02|barrita:g23|crema de cacahuete:n04|mantequilla de cacahuete:n04|cacahuete:n03|nuez:n02|nuec:n02|almendra:n01|fruto seco:n09|tortilla:x01|tortilla de patata:x01|pizza:x09|paella:x02|cocido:x05|croqueta:x08|macarron con tomate:x06|hummus:e10|tofu:e09|gazpacho:x31|gazpacho de brick:v18|brava:x13|patata brava:x13|ensaladilla:x14|ensaladilla rusa:x14|calamar frito:x15|calamar a la romana:x15|pincho moruno:x16|montadito:x17|bocadillo de jamon:x18|bocadillo de tortilla:x19|bocadillo de calamar:x20|sandwich mixto:x21|sandwich:x21|empanada:x22|empanadilla:x23|huevo roto:x24|miga:x25|carrillada:x26|caldereta:x27|callo:x28|fabada:x29|potaje:x30|salmorejo:x32|ajoblanco:x33|pisto:x34|boqueron:x37|boqueron frito:x36|pescaito frito:x38|pescado frito:x38|pulpo a la gallega:x39|gamba al ajillo:x40|champinon al ajillo:x41|torrezno:x42|morcilla:x43|patatera:x44|torta del casar:x45|salchichon:x47|nugget:x48|alita:x49|alita de pollo:x49|perrito caliente:x50|perrito:x50|pizza margarita:x52|burrito:x53|taco:x54|poke:x55|ensalada cesar:x56|arroz tre delicia:x57|rollito:x58|rollito de primavera:x58|pollo al curry:x59|lasana:x60|canelon:x61|arroz a la cubana:x62|merluza en salsa verde:x64|flamenquin:x65|san jacobo:x65|albondiga:x66|churro:x67|chocolate a la taza:x68|tostada con aceite y tomate:x69|tostada con tomate:x69|palmera:x71|donut:x72|rosquilla:x72|tarta de queso:x73|flan:x74|natilla:x75|arroz con leche:x76|torrija:x77|perrunilla:x78|turron:x79|turron blando:x79|turron duro:x80|polvoron:x81|mantecado:x81|roscon:x82|roscon de reye:x82|cubata:b15|copa:b15|tinto de verano:b16|vino blanco:b17|cava:b18|horchata:b19|colacao:b20|cola cao:b20|caseina:s04|gel:s05|gainer:s06|cottage:l30|queso cottage:l30|cuajada:l31|yogur proteico de sabor:l32|natilla de proteina:l33|pudin de proteina:l33|chuleta de cordero:c26|cordero:c26|entrecot:c27|presa:c28|pluma:c28|anchoa:p20|sardina fresca:p21|berberecho:p22|pan de centeno:g35|pico:g36|colin:g36|granola:g37|muesli:g38|seta:v31|canonigo:v32|esparrago blanco:v33|acelga:v35|caqui:f26|higo:f27|ciruela:f28|alioli:o14|salsa barbacoa:o15|guacamole:o16|palomita:t06|nacho:t08'.split('|').forEach(x => { const [k, v, t] = x.split(':'); TXA[k] = [v, +t || 0]; });
+const TXA = {}; 'crema de arroz:g47|pollo:c02|pechuga:c02|pechuga de pollo:c02|pollo a la plancha:c02|filete de pollo:c02|pollo asado:c04|pavo:c05|fiambre de pavo:c06|pavo en lonchas:c06|jamon:c08|jamon serrano:c08|jamon york:c07|jamon cocido:c07|york:c07|ternera:c14|filete de ternera:c14|filete:c14|carne picada:c15|hamburguesa:c16|cerdo:c17|lomo:c17|lomo de cerdo:c17|salmon:p01|merluza:p02|bacalao:p03|dorada:p04|lubina:p04|atun:p06|atun al natural:p06|sardina:p08|caballa:p09|gamba:p10|langostino:p10|huevo:h01|huevo cocido:h01|huevo frito:h01|clara:h02|leche:l02|leche entera:l01|leche desnatada:l03|yogur:l06|yogur griego:l08|yogur proteico:l10|yogur de proteina:l10|queso batido:l12|queso fresco batido:l12|queso fresco:l13|queso:l17|mantequilla:l21|arroz:g01/g02:120|arroz integral:g03/g04:120|pasta:g05/g06:140|macarron:g05/g06:140|espagueti:g05/g06:140|avena:g08|copo de avena:g08|pan:g09|pan integral:g10|pan de molde:g12|tostada:g10|tostada integral:g10|tortita:g13|tortita de arroz:g13|tortita de maiz:g14|cereal:g16|galleta:g20|patata:t02|patata cocida:t02|patata frita:t04|boniato:t03|lenteja:e01/e02:90|garbanzo:e03/e04:90|alubia:e05/e06:90|judia blanca:e05/e06:90|plato de lenteja:x03|lenteja con chorizo:x04|platano:f01|banana:f01|aguacate:f16|datil:f17|tomate:v04|tomate frito:o05|pimiento:v06|maiz:v16|ensalada:v21|pure de verdura:v20|aceite:o01|aceite de oliva:o01|aove:o01|mayonesa:o03|cafe:b01|cafe solo:b01|cafe con leche:b02|cortado:b02|te:b03|infusion:b03|refresco:b04|refresco zero:b05|refresco de cola:b04|zumo:b07|zumo de naranja:b06|cerveza:b10|cana:b10|tercio:b10|vino:b12|copa de vino:b12|chocolate:d05|chocolate negro:d04|crema de cacao:d06|helado:d07|miel:d02|azucar:d01|mermelada:d03|proteina:s01|whey:s01|batido de proteina:s01|proteina en polvo:s01|barrita de proteina:s02|barrita:g23|crema de cacahuete:n04|mantequilla de cacahuete:n04|cacahuete:n03|nuez:n02|nuec:n02|almendra:n01|fruto seco:n09|tortilla:x01|tortilla de patata:x01|pizza:x09|paella:x02|cocido:x05|croqueta:x08|macarron con tomate:x06|hummus:e10|tofu:e09|gazpacho:x31|gazpacho de brick:v18|brava:x13|patata brava:x13|ensaladilla:x14|ensaladilla rusa:x14|calamar frito:x15|calamar a la romana:x15|pincho moruno:x16|montadito:x17|bocadillo de jamon:x18|bocadillo de tortilla:x19|bocadillo de calamar:x20|sandwich mixto:x21|sandwich:x21|empanada:x22|empanadilla:x23|huevo roto:x24|miga:x25|carrillada:x26|caldereta:x27|callo:x28|fabada:x29|potaje:x30|salmorejo:x32|ajoblanco:x33|pisto:x34|boqueron:x37|boqueron frito:x36|pescaito frito:x38|pescado frito:x38|pulpo a la gallega:x39|gamba al ajillo:x40|champinon al ajillo:x41|torrezno:x42|morcilla:x43|patatera:x44|torta del casar:x45|salchichon:x47|nugget:x48|alita:x49|alita de pollo:x49|perrito caliente:x50|perrito:x50|pizza margarita:x52|burrito:x53|taco:x54|poke:x55|ensalada cesar:x56|arroz tre delicia:x57|rollito:x58|rollito de primavera:x58|pollo al curry:x59|lasana:x60|canelon:x61|arroz a la cubana:x62|merluza en salsa verde:x64|flamenquin:x65|san jacobo:x65|albondiga:x66|churro:x67|chocolate a la taza:x68|tostada con aceite y tomate:x69|tostada con tomate:x69|palmera:x71|donut:x72|rosquilla:x72|tarta de queso:x73|flan:x74|natilla:x75|arroz con leche:x76|torrija:x77|perrunilla:x78|turron:x79|turron blando:x79|turron duro:x80|polvoron:x81|mantecado:x81|roscon:x82|roscon de reye:x82|cubata:b15|copa:b15|tinto de verano:b16|vino blanco:b17|cava:b18|horchata:b19|colacao:b20|cola cao:b20|caseina:s04|gel:s05|gainer:s06|cottage:l30|queso cottage:l30|cuajada:l31|yogur proteico de sabor:l32|natilla de proteina:l33|pudin de proteina:l33|chuleta de cordero:c26|cordero:c26|entrecot:c27|presa:c28|pluma:c28|anchoa:p20|sardina fresca:p21|berberecho:p22|pan de centeno:g35|pico:g36|colin:g36|granola:g37|muesli:g38|seta:v31|canonigo:v32|esparrago blanco:v33|acelga:v35|caqui:f26|higo:f27|ciruela:f28|alioli:o14|salsa barbacoa:o15|guacamole:o16|palomita:t06|nacho:t08'.split('|').forEach(x => { const [k, v, t] = x.split(':'); TXA[k] = [v, +t || 0]; });
 const txStem = s => norm(s).replace(/[().]/g, ' ').split(/\s+/).filter(Boolean).map(stem).join(' ');
 const TXV = new Set('de del la el los las al a en con y mas unos unas algo poco poca sopera soperas colmada colmadas rasa rasas generosa buen buena'.split(' '));
 /* mejor alimento para un nombre: primero lo que tú sueles usar */
@@ -5048,7 +5051,7 @@ function logCtx(){
   const bw = num(lastBw()) || num(S.prof.kg) || 0, rel = (...ids) => bw > 0 ? Math.max(0, ...ids.map(i => bestOf(i).e1)) / bw : 0, reps = (...ids) => Math.max(0, ...ids.map(i => bestOf(i).r));
   c.pb = rel('pb', 'pbm'); c.sen = rel('sen', 'smp'); c.pmu = rel('pmu', 'pms'); c.dom = reps('dom', 'kds', 'kdn'); c.fle = reps('kfl', 'kft', 'kfp'); c.pla = bestOf('pla').s; c.fon = reps('fon');
   const dd = Object.keys(D).sort(), rac = f => { let b = 0, q = 0, a = null; for (const d of dd) { if (!f(D[d])) { continue; } q = a && addD(a, 1) === d ? q + 1 : 1; a = d; b = Math.max(b, q); } return b; };
-  const com = x => x && x.m && MEALS.reduce((a, [k]) => a + (x.m[k] || []).length, 0) >= 2; c.com = rac(com); c.agua = rac(x => x && x.wa >= S.set.water); c.crea = rac(x => x && x.cr); c.prot = dd.filter(d => com(D[d]) && dayTot(D[d]).p >= S.goal.p * .95).length; c.pas = Math.max(0, ...dd.map(d => +D[d].st || 0));
+  const com = x => x && x.m && MEALS.reduce((a, [k]) => a + (k === 'pre' ? 0 : 1) * (x.m[k] || []).length, 0) >= 2; c.com = rac(com); c.agua = rac(x => x && x.wa >= S.set.water); c.crea = rac(x => x && x.cr); c.prot = dd.filter(d => com(D[d]) && dayTot(D[d]).p >= S.goal.p * .95).length; c.pas = Math.max(0, ...dd.map(d => +D[d].st || 0));
   const rs = new Set(); for (const d of dd) for (const [k] of MEALS) for (const e of (D[d].m && D[d].m[k]) || []) if (e.f && e.f.src === 'rec') rs.add(e.fid || e.n); c.rec = rs.size;
   c.rk = -1; try { rkDefs(); const R = rkCompute(); if (R && R.groups) for (const g of R.groups) if (g.L != null) c.rk = Math.max(c.rk, rkTier(rkIdx(g.L))); } catch (e) { /* sin peso corporal no hay rangos */ } return c;
 }
@@ -5303,6 +5306,7 @@ g29=harina de avena|avena molida|avena en polvo|oat flour
 g19=harina|harina de trigo|harina de fuerza|harina de reposteria|harina comun|harina blanca|flour|all purpose flour|plain flour
 g32=harina integral|harina de trigo integral|harina de espelta|whole wheat flour
 g42=harina de arroz|rice flour
+g47=crema de arroz|harina de arroz precocida|cream of rice
 n16=harina de almendra|almendra molida|almond flour|ground almond
 e12=harina de garbanzo
 g31=maicena|almidon de maiz|fecula de maiz|fecula de patata|harina de maiz|cornstarch|corn starch|cornflour
@@ -5657,9 +5661,137 @@ A.smCompra = (t, ev, o) => { const L = smLista(o.st.D), pen = (S.shop || []).fil
 A.smEnv = (t, ev, o) => { const D2 = o.st.D; shareTxt('Menú de la semana', 'Menú de la semana\n\n' + smDias(o.st.d0).filter(d => D2[d]).map(d => `${cap(fday(d).toLowerCase())}\n${SMC.filter(([k]) => D2[d][k]).map(([k, l]) => { const r = smRec(D2[d][k]); return r ? `· ${l}: ${r.n} (${racT(D2[d][k][1])})` : ''; }).filter(Boolean).join('\n')}`).join('\n\n')); };
 SECTIONS.push({t: 'Menú de la semana', k: 'menu semana semanal planificar dieta comidas compra lista tupper batch cooking', ic: 'sem', fn: () => { go('nutricion'); semSheet(); }});
 
+/* ===== preentreno: qué tomar antes según lo que vas a entrenar y el tiempo que falta =====
+   Va aparte de las comidas (day.m.pre), pero cuenta en el total del día. Combinaciones propias; los hidratos se
+   ajustan al peso: poco si falta poco, más si da tiempo a digerirlo. */
+IC.pre = '<path d="M13 3 6.5 13H11l-1 8 7.5-11H13z"/>';
+IC.bici = '<circle cx="6" cy="16.5" r="3.6"/><circle cx="18" cy="16.5" r="3.6"/><path d="M6 16.5 9.5 9.5h6L18 16.5M9.5 9.5l3 7H6M12.5 16.5l3-7M8 9.5h2.6M15.5 9.5 14.8 7H17"/>';
+RMK.pre = 'S';
+/* [clave, nombre, detalle, icono, hidratos en g por kg de peso si faltan 15-30 min, 1 h y 2-3 h, por qué] */
+const PRT = [
+  ['cal', 'Calistenia', 'Dominadas, fondos, habilidades', 'cali', [.3, .5, .9], 'Mueves tu propio peso, así que conviene llegar con energía y el estómago ligero.'],
+  ['fue', 'Fuerza pesada', 'Pocas repeticiones, mucho peso', 'disc', [.4, .8, 1.3], 'Las series pesadas gastan los hidratos que guarda el músculo. Algo de proteína también viene bien.'],
+  ['pes', 'Pesas', 'Rutina normal de gimnasio', 'dumb', [.35, .6, 1.1], 'Los hidratos ayudan sobre todo en sesiones largas, de muchas series, o si llevas horas sin comer.'],
+  ['res', 'Bici o correr', 'Más de una hora', 'bici', [.5, 1, 1.8], 'Aquí es donde más se nota comer antes. Si pasas de hora y media, llévate algo para el camino.'],
+  ['int', 'Deporte intenso', 'Fútbol, pádel, HIIT, crossfit', 'fire', [.4, .7, 1.3], 'Hay muchos cambios de ritmo: hidratos fáciles de digerir y nada pesado.'],
+  ['sua', 'Algo suave', 'Caminar, movilidad, sesión corta', 'movi', [.2, .3, .5], 'Para algo suave o corto no hace falta preentreno. Si tienes hambre, con una fruta basta.']
+];
+const PRTM = Object.fromEntries(PRT.map(x => [x[0], x])), PRH = ['15-30 min', '1 hora', '2-3 horas'];
+const PRHT = ['Falta poco: algo pequeño, casi sin grasa ni fibra.', 'Con una hora, hidratos fáciles y poca grasa.', 'Da tiempo a digerir una comida normal, sin pasarse con la grasa.'];
+/* [id, nombre, cuándo, para qué (1-3), dibujo, ingredientes «alimento:gramos:paso:máximo» (paso 0 = fijo), cómo se hace] */
+const PRC = [
+  ['pla', 'Plátano', '01', 'cal3 fue2 pes3 res2 int3 sua3', 'plato|platano', 'f01:120:60:240', 'Mejor maduro: se digiere antes.'],
+  ['yom', 'Yogur con miel', '01', 'cal3 fue2 pes3 res1 int2 sua2', 'bol|yogur,miel', 'l07:125:0;d02:20:5:40', 'Con yogur desnatado: la grasa del griego tarda más en digerirse.'],
+  ['ypl', 'Yogur con plátano y miel', '12', 'cal3 fue3 pes3 res2 int2 sua2', 'bol|yogur,platano,miel', 'l07:125:0;f01:120:60:180;d02:10:5:30', 'Plátano en rodajas y la miel por encima.'],
+  ['dat', 'Dátiles', '01', 'cal3 fue2 pes2 res3 int3 sua2', 'plato|datil', 'f17:32:8:64', 'Fáciles de llevar en la mochila.'],
+  ['tmi', 'Tortitas de arroz con miel', '01', 'cal3 fue3 pes3 res2 int3 sua1', 'plato|tortitaarroz,miel', 'g13:16:8:48;d02:15:5:35', 'Ligeras y listas en un minuto.'],
+  ['tme', 'Tortitas de arroz con mermelada', '01', 'cal2 fue2 pes3 res3 int3 sua1', 'plato|tortitaarroz,fresa', 'g13:16:8:48;d03:20:10:50', 'Ligeras y listas en un minuto.'],
+  ['tpm', 'Tostada de pan blanco con miel', '01', 'cal1 fue3 pes2 res3 int2', 'plato|tostada,miel', 'g09:30:15:105;d02:10:5:30', 'Pan blanco mejor que integral: antes de entrenar, menos fibra.'],
+  ['iso', 'Plátano y bebida isotónica', '0', 'res3 int2 fue1', 'plato|platano', 'f01:120:60:180;b08:250:50:500', 'La bebida, a sorbos pequeños.'],
+  ['cam', 'Crema de arroz con miel', '1', 'cal2 fue3 pes3 res3 int3', 'bol|cremaarroz,miel', 'g47:40:10:90;d02:15:5:35', 'Remueve la crema de arroz con agua caliente hasta que espese y echa la miel.'],
+  ['cay', 'Crema de arroz con yogur y miel', '12', 'cal3 fue3 pes3 res2 int2', 'bol|cremaarroz,yogursalsa,miel', 'g47:40:10:100;l07:125:0;d02:15:5:30', 'Haz la crema con agua caliente, déjala templar y añade el yogur y la miel.'],
+  ['cap', 'Crema de arroz con plátano', '12', 'cal2 fue3 pes3 res3 int3', 'bol|cremaarroz,platano', 'g47:40:10:110;f01:120:60:180', 'Haz la crema con agua caliente y pon el plátano en rodajas.'],
+  ['bat', 'Batido de plátano y leche', '12', 'cal2 fue3 pes3 res2 int1 sua1', 'copa|platano,leche', 'f01:120:60:240;l02:250:0;d02:10:5:30', 'Todo a la batidora. Si la leche te sienta pesada, elige otra opción.'],
+  ['ppm', 'Pan con mermelada y plátano', '12', 'cal1 fue2 pes2 res3 int3', 'plato|tostada,platano,fresa', 'g09:60:15:135;d03:20:10:50;f01:120:60:180', 'Pan blanco, mermelada y el plátano aparte o en rodajas.'],
+  ['bpv', 'Bocadillo de pavo y una mandarina', '2', 'cal2 fue3 pes3 res1 int2', 'plato|tostada,pavo', 'g09:75:15:150;c06:50:0;f04:70:0', 'Sin salsas ni quesos grasos.'],
+  ['arp', 'Arroz con pollo', '2', 'cal1 fue3 pes3 res2 int2', 'plato|arroz,pollo', 'g02:200:25:425;c02:120:0;o01:5:0', 'El arroz se pesa ya cocido. Poco aceite.'],
+  ['pat', 'Pasta con atún y tomate', '2', 'cal1 fue3 pes2 res3 int3', 'plato|pasta,atun,cherry', 'g06:200:25:400;p06:56:0;v17:80:0;o01:5:0', 'La pasta se pesa ya cocida. Con tomate triturado, sin nata.'],
+  ['pto', 'Pasta con tomate', '2', 'cal1 fue2 pes2 res3 int3', 'plato|pasta,cherry,hierba', 'g06:200:25:425;v17:120:0;o01:5:0', 'La pasta se pesa ya cocida.'],
+  ['avp', 'Avena con leche y plátano', '2', 'cal3 fue2 pes3 res3 int2 sua1', 'bol|avena,platano', 'g08:50:10:90;l02:250:0;f01:120:60:180', 'La avena lleva fibra: por eso, con dos horas de margen o más.'],
+  ['avs', 'Avena con bebida de soja y plátano', '2', 'cal3 fue2 pes3 res3 int2 sua1', 'bol|avena,platano,canela', 'g08:50:10:90;l04:250:0;f01:120:60:180', 'La avena lleva fibra: por eso, con dos horas de margen o más.'],
+  ['pah', 'Patata cocida con huevo', '2', 'cal3 fue2 pes2 res1 int1', 'plato|patata,huevo', 't02:300:50:600;h01:110:0', 'Sal, unas gotas de limón y listo.'],
+  ['pap', 'Patata cocida con pollo', '2', 'cal3 fue2 pes2 res2 int2', 'plato|patata,pollo', 't02:300:50:650;c02:100:0;o01:5:0', 'Se puede dejar hecha del día anterior.'],
+  ['pau', 'Patata cocida con hummus', '2', 'cal2 fue1 pes2 res2 int2', 'plato|patata,garbanzo', 't02:300:50:650;e10:30:0', 'Con poco hummus, para no pasarte de grasa.'],
+  ['art', 'Arroz con tofu', '2', 'cal2 fue2 pes3 res2 int2', 'plato|arroz,tofu', 'g02:200:25:425;e09:100:0', 'El arroz se pesa ya cocido. Tofu a la plancha, con poco aceite.'],
+  ['man', 'Mandarinas', '012', 'cal1 int1 sua3', 'plato|mandarina', 'f04:140:70:280', 'Refrescan y no pesan.'],
+  ['uva', 'Uvas', '012', 'cal2 pes1 res1 int2 sua3', 'plato|uva', 'f07:120:30:240', 'Frescas, de la nevera.']
+].map(([id, n, h, w, dib, ing, como]) => {
+  const L = ing.split(';').map(x => { const [f, g, s, m] = x.split(':'); return {f, x: FOODM[f], g: +g, s: +s, m: +m || 0}; });
+  return {id, n, h: [...h].map(Number), w: Object.fromEntries(w.split(' ').map(q => [q.slice(0, 3), +q[3]])), dib, ing: L, como, t: recTags(L, {p: 0, k: 1}, 'S', 0, '')};
+});
+/* medida de casa: [gramos, una, varias] · y nombre corto */
+const PRU = {f01: [120, 'unidad', 'unidades'], l07: [125, 'yogur', 'yogures'], d02: [20, 'cucharada', 'cucharadas'], d03: [20, 'cucharada', 'cucharadas'], f17: [8, 'unidad', 'unidades'], g13: [8, 'tortita', 'tortitas'], g09: [30, 'rebanada', 'rebanadas'], b08: [500, 'botella', 'botellas'], g47: [10, 'cucharada', 'cucharadas'], l02: [250, 'vaso', 'vasos'], l04: [250, 'vaso', 'vasos'], c06: [10, 'loncha', 'lonchas'], f04: [70, 'unidad', 'unidades'], p06: [56, 'lata', 'latas'], o01: [5, 'cucharadita', 'cucharaditas'], g08: [10, 'cucharada', 'cucharadas'], h01: [55, 'huevo', 'huevos'], t02: [200, 'patata', 'patatas'], e10: [15, 'cucharada', 'cucharadas'], c02: [120, 'filete', 'filetes']};
+const PRN = {l07: 'yogur natural desnatado', g47: 'crema de arroz en polvo', g09: 'pan blanco', c06: 'pechuga de pavo en lonchas', g02: 'arroz blanco cocido', c02: 'pechuga de pollo a la plancha', g06: 'pasta cocida', p06: 'atún al natural', v17: 'tomate triturado', o01: 'aceite de oliva', g08: 'copos de avena', l04: 'bebida de soja', t02: 'patata cocida'};
+const prNom = f => PRN[f.id] || f.n.replace(/ \(.*?\)/g, '').toLowerCase();
+const prUd = (id, g) => { const u = PRU[id]; if (!u) return ''; const n = g / u[0], q = frac(n); return `${q} ${n > 1.12 ? u[2] : u[1]}`; };
+const prHay = id => PRC.find(c => c.id === id);
+const PRP = [['l', 'Sin lácteos'], ['g', 'Sin gluten'], ['V', 'Vegano']];
+const prPref = () => Array.isArray(S.set.prn) ? S.set.prn.filter(k => PRP.some(x => x[0] === k)) : [];
+/* tipo de entreno que toca, según la rutina */
+function prDe(r){
+  const m = modeOf(); if (!r || !(r.ex || []).length) return m === 'c' ? 'cal' : 'pes';
+  if (r.m === 'c' || r.ex.every(e => isCalEx(e.id) && !realmOf(exGet(e.id)).includes('g'))) return 'cal';
+  let s = 0, car = 0, pesa = 0; for (const e of r.ex) { const n = +e.sets || (Array.isArray(e.sets) ? e.sets.length : 1) || 1, x = exGet(e.id) || {}, q = String(e.reps || '').match(/\d+/g); s += n; if (x.g === 'cardio') car += n; else if (x.t === 'w' && q && +q[q.length - 1] <= 6) pesa += n; }
+  return car > s * .6 ? 'res' : pesa >= s * .3 ? 'fue' : 'pes';
+}
+const prKg = () => clamp(actKg(), 40, 120);
+/* hidratos que se buscan, en gramos */
+function prMeta(s){
+  const a = PRTM[s.t][4][s.h]; let g = a * prKg(); if (S.prof.obj === 'def') g *= .85; if (s.com) g *= .4;
+  return Math.max(s.com || s.t === 'sua' ? 12 : 18, Math.min(Math.round(g / 5) * 5, Math.round((S.goal.c || 290) * .5 / 5) * 5));
+}
+/* cantidades de una combinación para llegar a esos hidratos */
+function prAjusta(c, T){
+  let fijo = 0, var1 = 0; for (const i of c.ing) { const h = i.x.c * i.g / 100; if (i.s) var1 += h; else fijo += h; }
+  const k = var1 ? clamp((T - fijo) / var1, .3, 4) : 1, L = c.ing.map(i => ({f: i.f, x: i.x, g: i.s ? clamp(Math.round(i.g * k / i.s) * i.s, i.s, i.m) : i.g}));
+  /* si con el redondeo se queda corto o largo, corrige paso a paso */
+  const H = () => L.reduce((a, i) => a + i.x.c * i.g / 100, 0); for (let n = 0; n < 12; n++) { const d = T - H(); let b = null, e = Math.abs(d); c.ing.forEach((i, j) => { if (!i.s) return; const g = L[j].g + Math.sign(d) * i.s; if (g < i.s || g > i.m) return; const q = Math.abs(d - Math.sign(d) * i.x.c * i.s / 100); if (q < e - .01) { e = q; b = [j, g]; } }); if (!b) break; L[b[0]].g = b[1]; }
+  return {c, L, tot: macSum(L)};
+}
+function prLista(s){
+  const T = prMeta(s), no = prPref(), hoy = Math.floor(pd(ds()).getTime() / 864e5), usa = {};
+  for (let i = 1; i <= 21; i++) { const x = D[addD(ds(), -i)]; for (const e of (x && x.m && x.m.pre) || []) usa[e.pr] = 1; }
+  return PRC.filter(c => c.h.includes(s.h) && c.w[s.t] && no.every(k => c.t.has(k))).map((c, i) => {
+    const a = prAjusta(c, T), e = Math.abs(a.tot.c - T) / T;
+    return {...a, e, q: c.w[s.t] - e * 3 + (['fue', 'pes'].includes(s.t) && s.h ? Math.min(20, a.tot.p) / 20 * .7 : 0) - (s.com ? Math.max(0, a.tot.k - T * 4) / 60 : 0) + (usa[c.id] ? .35 : 0) + (i * 29 + hoy * 13) % 17 / 17 * .7};
+  }).sort((a, b) => b.q - a.q);
+}
+const prImg = c => window.dibujoReceta ? 'data:image/svg+xml,' + encodeURIComponent(dibujoReceta('pre' + c.id, c.dib, ['S'])) : '';
+const prIng = i => `<li><b>${n0(i.g)} ${i.x.l ? 'ml' : 'g'}</b> ${esc(prNom(i.x))}${prUd(i.f, i.g) ? ` <small>${prUd(i.f, i.g)}</small>` : ''}</li>`;
+const prCard = (a, i) => `<article class="pnc"><div class="pnh"><span class="rci">${prImg(a.c) ? `<img src="${prImg(a.c)}" alt="">` : ic('pre')}</span><span><b>${esc(a.c.n)}</b><small>${n0(a.tot.c)} g de hidratos · ${n0(a.tot.p)} g de proteína · ${n0(a.tot.k)} kcal</small></span></div><ul class="pni">${a.L.map(prIng).join('')}</ul><p class="note">${esc(a.c.como)}</p><button class="btn ${i ? 'sec' : 'pri'}" data-a="prAdd" data-id="${a.c.id}">${ic('plus')} Apuntar</button></article>`;
+function preSheet(d){
+  const r = LIVE.w || nextRoutine(), t = prDe(r);
+  const o = openSheet({kind: 'pre', cls: 'tall', st: {d: d || NV.date, t, h: [0, 1, 2].includes(S.set.prh) ? S.set.prh : 1, com: false, p: 0, r: r && (r.ex || []).length ? r.n : '', rt: t}, render: preRender});
+  if (!window.dibujoReceta) recLib().then(() => { if (o.el.isConnected) renderSheet(o); }).catch(() => {});
+}
+function preRender(o){
+  const s = o.st, x = PRTM[s.t], T = prMeta(s), L = prLista(s), n = Math.max(1, Math.ceil(L.length / 3)), pg = s.p % n, V = L.slice(pg * 3, pg * 3 + 3), no = prPref(), tarde = new Date().getHours() >= 16;
+  return {h: `<div class="shtt"><h2>Preentreno</h2><p class="muted small">Qué tomar antes de entrenar</p></div>${xBtn}`,
+    b: `<section><h3>¿Qué vas a entrenar?</h3><div class="pnt" role="group" aria-label="Tipo de entreno">${PRT.map(([k, l, de, i]) => `<button data-a="prT" data-k="${k}" aria-pressed="${s.t === k}">${ic(i)}<b>${l}</b><small>${de}</small></button>`).join('')}</div>${s.r && s.t === s.rt ? `<p class="note pnn">Marcado por tu próxima rutina: ${esc(s.r)}.</p>` : ''}</section>
+    <section><h3>¿Cuánto falta para empezar?</h3><div class="seg3" role="group">${PRH.map((l, i) => `<button data-a="prH" data-h="${i}" aria-selected="${s.h === i}" aria-pressed="${s.h === i}">${l}</button>`).join('')}</div><label class="row wuopt smrow"><span>He comido hace menos de 3 h</span><input type="checkbox" data-f="prC"${s.com ? ' checked' : ''}></label></section>
+    <section><h3>${s.com ? 'Seguramente no necesitas nada más' : s.t === 'sua' ? 'No hace falta, pero si tienes hambre' : `Busca unos ${n0(T)} g de hidratos`}</h3><p class="pnw">${s.com ? `Esa comida ya te sirve de preentreno. Si aun así te apetece algo, que sea pequeño: unos ${n0(T)} g de hidratos.` : `${x[5]} ${PRHT[s.h]}`}</p>
+    <div class="chips wrap pnp">${PRP.map(([k, l]) => `<button class="chip" data-a="prP" data-k="${k}" aria-pressed="${no.includes(k)}">${l}</button>`).join('')}</div></section>
+    <div class="pnl">${V.map(prCard).join('')}</div>${n > 1 ? `<button class="btn sec wide" data-a="prO">${ic('swap')} Ver otras opciones</button>` : ''}
+    <details class="explain"><summary>${ic('spark')} ¿Y un café?</summary><p>Es opcional. A algunas personas les ayuda a rendir si lo toman entre 30 y 60 minutos antes. Un café solo lleva unos 80 mg de cafeína.</p><p><b>No pases de 200 mg de una vez</b>, unos dos cafés solos. Es el límite que da la EFSA para adultos sanos, y cuenta también el té, los refrescos y las bebidas energéticas.</p><p>${tarde ? '<b>A esta hora puede quitarte el sueño</b>: mejor sin café.' : 'Si entrenas por la tarde o por la noche, mejor sin café: puede quitarte el sueño.'} Si eres menor, estás embarazada o dando el pecho, tienes un problema de corazón o tomas medicación, pregunta antes a tu médico.</p></details>
+    <p class="note">Bebe agua un rato antes. Prueba lo nuevo en un entreno normal, no el día de una carrera o un partido. La miel y la mermelada tienen nota baja en la app porque son azúcar; un poco antes de entrenar tiene sentido, a cualquier hora no tanto. Las cantidades son orientativas y están calculadas para ${n1(wTo(prKg()))} ${wU()}${num(S.prof.kg) || num(lastBw()) ? '' : ' (pon tu peso en el perfil para ajustarlas)'}. Si tienes diabetes, alergias o una enfermedad, consulta con tu médico o dietista.</p>`};
+}
+const prPin = o => { const b = $('.shb', o.el), y = b ? b.scrollTop : 0; renderSheet(o); const c = $('.shb', o.el); if (c) c.scrollTop = y; };
+A.preOpen = () => preSheet();
+A.prT = (t, ev, o) => { o.st.t = t.dataset.k; o.st.p = 0; prPin(o); };
+A.prH = (t, ev, o) => { o.st.h = +t.dataset.h; o.st.p = 0; S.set.prh = o.st.h; touchS(); prPin(o); };
+FC.prC = (t, ev, o) => { o.st.com = t.checked; o.st.p = 0; prPin(o); };
+A.prP = (t, ev, o) => { const a = prPref(), i = a.indexOf(t.dataset.k); if (i >= 0) a.splice(i, 1); else a.push(t.dataset.k); S.set.prn = a; o.st.p = 0; touchS(); prPin(o); };
+A.prO = (t, ev, o) => { o.st.p++; renderSheet(o); const l = $('.pnl', o.el); if (l) l.scrollIntoView({block: 'start'}); };
+A.prAdd = (t, ev, o) => {
+  const c = prHay(t.dataset.id); if (!c) return; const a = prAjusta(c, prMeta(o.st)), d = o.st.d, day = ensureDay(d), ks = [];
+  for (const i of a.L) { const e = {k: uid(), fid: i.f, n: i.x.n, g: i.g, f: snap(i.x), pr: c.id}; day.m.pre.push(e); ks.push(e.k); }
+  saveD(day); NV.date = d; closeAll(); if (VIEW !== 'nutricion') go('nutricion'); else render(); jumpTo('preen');
+  toast('Preentreno apuntado', () => { const x = ensureDay(d); x.m.pre = x.m.pre.filter(e => !ks.includes(e.k)); saveD(x); render(); });
+};
+/* tarjeta de Nutrición: una línea si no hay nada; si lo hay, lo apuntado */
+function preCard(d, day, filas){
+  const L = (day.m && day.m.pre) || [];
+  if (!L.length) return d === ds() ? `<button class="card lgc pnb" id="preen" data-a="preOpen"><span class="gsic">${ic('pre')}</span><span><b>Preentreno</b><small>Qué tomar antes de entrenar</small></span>${ic('right')}</button>` : '';
+  const k = L.reduce((a, e) => a + scale(e.f, e.g).k, 0);
+  return `<section class="meal" id="preen"><div class="mealh"><h3>Preentreno</h3><span class="muted">${n0(k)} kcal</span><button class="icb" data-a="mealMenu" data-m="pre" aria-label="Más opciones del preentreno">${ic('more', 1)}</button><button class="icb mas" data-a="preOpen" aria-label="Añadir al preentreno">${ic('plus')}</button></div>${filas(L, 'pre')}</section>`;
+}
+SECTIONS.push({t: 'Preentreno', k: 'preentreno pre entreno antes de entrenar que comer tomar energia hidratos miel crema de arroz cafe cafeina', ic: 'pre', fn: () => { go('nutricion'); preSheet(ds()); }});
+
 /* ===== novedades de la versión y licencias ===== */
-const NOV_V = '11', NOV_LS = 'novalift-novedades';
+const NOV_V = '12.1', NOV_LS = 'novalift-novedades';
 const NOVS = [
+  ['libro', 'La guía, dentro de la app', 'Todo lo que puedes hacer con Novalift, con imágenes. Está en Ajustes: ábrela o descárgala en PDF.', () => { go('ajustes'); jumpTo('guia'); }],
+  ['pre', 'Preentreno a tu medida', 'Dile qué vas a entrenar y cuánto falta: te propone qué tomar, con cantidades para tu peso, y lo apuntas con un toque.', () => { go('nutricion'); preSheet(ds()); }],
   ['video', 'Ejercicios en 3D corregidos', 'Pies, rodillas, manos y espalda, revisados uno a uno en todos los movimientos para que la técnica sea la buena.', () => { go('maquinas'); exSheet(modeOf() === 'g' ? 'ssu' : 'kps'); }],
   ['disc', '24 máquinas nuevas', 'Sentadilla en V, prensa vertical, remo en T con pecho apoyado, hip thrust de pie, GHD, tibial, step y más. Ya son 240 ejercicios.', () => { go('maquinas'); exSheet('vsq'); }],
   ['pen', 'Edita entrenos de otros días', 'Añade el ejercicio que se te olvidó o apunta un día entero. Toca un día en «Esta semana» o en el calendario.', () => { go('entreno'); jumpTo('semana'); }],
@@ -5683,6 +5815,7 @@ const novVe = n => {
 setTimeout(() => novVe(0), 1500);
 const LICS = [
   ['Cuerpo 3D', 'malla base de MakeHuman (CC0, dominio público), con músculos, ropa, movimientos y aparatos propios de Novalift.'],
+  ['Alimentos de la lista', 'valores aproximados y orientativos, puestos a mano tomando como guía tablas públicas (BEDCA y USDA) y etiquetas típicas. No son datos oficiales.'],
   ['Alimentos escaneados', OFF_ATTR + ', con licencia Open Database License. Lo que corrijas se queda en tu móvil.'],
   ['Lector de etiquetas', 'modelos PP-OCR de PaddleOCR (Apache 2.0), reducidos y adaptados, y motor ONNX Runtime Web de Microsoft (MIT).'],
   ['Lector de códigos', 'zxing-wasm (MIT), basado en zxing-cpp (Apache 2.0). Solo se usa si tu móvil no trae uno.'],
@@ -5691,8 +5824,12 @@ const LICS = [
   ['Cuenta y avisos', 'Firebase, de Google (Apache 2.0).']
 ];
 const licCard = () => `<section class="card" id="lic"><h2 class="sl">Acerca de</h2><p>Novalift ${NOV_V}</p><div class="btns"><button class="btn sec" data-a="nov">Ver novedades</button></div><details class="licd"><summary>Licencias y créditos</summary><ul>${LICS.map(([a, b]) => `<li><b>${a}:</b> ${b}</li>`).join('')}</ul><p class="note">Los textos completos de las licencias están en el archivo LICENCIAS.txt de la app: <a href="LICENCIAS.txt" target="_blank" rel="noopener">verlo</a>.</p></details><p class="note">Novalift no sustituye a un médico, un dietista ni un entrenador. Si tienes una lesión o una enfermedad, consúltalo antes.</p></section>`;
-const ajV8 = VIEWS.ajustes; VIEWS.ajustes = () => ajV8().replace(/<\/div>\s*$/, licCard() + '</div>');
-SECTIONS.push({t: 'Novedades', k: 'novedades version cambios nuevo', ic: 'spark', fn: () => novSheet()}, {t: 'Licencias y créditos', k: 'licencias creditos software libre acerca version', ic: 'list', fn: () => { go('ajustes'); jumpTo('lic'); }});
+/* guía en PDF: va con la app (guia.pdf) y se guarda en el móvil la primera vez que se abre */
+IC.libro = '<path d="M12 6.5C10 5 7 4.5 4 4.8v13.4c3-.3 6 .2 8 1.7 2-1.5 5-2 8-1.7V4.8c-3-.3-6 .2-8 1.7zM12 6.5v13.4"/>';
+IC.baja = '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>';
+const guiaCard = () => `<section class="card guic" id="guia"><div><span class="gsic">${ic('libro')}</span><span><b>Guía de Novalift</b><small>Cómo sacarle partido a la app, paso a paso y con imágenes.</small></span></div><div class="more"><a class="btn pri" href="guia.pdf" target="_blank" rel="noopener">${ic('libro')} Abrir</a><a class="btn sec" href="guia.pdf" download="Guia de Novalift.pdf">${ic('baja')} Descargar</a></div></section>`;
+const ajV8 = VIEWS.ajustes; VIEWS.ajustes = () => ajV8().replace(SETD, SETD + guiaCard()).replace(/<\/div>\s*$/, licCard() + '</div>');
+SECTIONS.push({t: 'Guía de Novalift (PDF)', k: 'guia pdf manual ayuda instrucciones como funciona tutorial descargar', ic: 'libro', fn: () => { go('ajustes'); jumpTo('guia'); }}, {t: 'Novedades', k: 'novedades version cambios nuevo', ic: 'spark', fn: () => novSheet()}, {t: 'Licencias y créditos', k: 'licencias creditos software libre acerca version', ic: 'list', fn: () => { go('ajustes'); jumpTo('lic'); }});
 
 
 const hot = window.claude && window.claude.hot;
