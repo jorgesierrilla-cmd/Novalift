@@ -1,13 +1,24 @@
 /* Novalift: funciona sin conexión. Cambia VERSION al subir una versión nueva. */
-const VERSION = 'novalift-9';
+const VERSION = 'novalift-10';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'm3d.js', 'm3d.bin', 'mini.webp', 'recetas.js', 'LICENCIAS.txt', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png', 'icons/badge-96.png'];
 /* lector de etiquetas y de códigos (archivos lector*): se guarda la primera vez que se usa y no se vuelve a descargar.
    Si cambias alguno de esos archivos, sube también el número de LECTOR. */
 const LECTOR = 'novalift-lector-1';
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== LECTOR).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== LECTOR && k !== COMP).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+/* «Compartir → Novalift» en Android: la captura o el texto se guardan un momento en el móvil y la app los recoge */
+const COMP = 'novalift-compartido';
+async function compartido(req){
+  try {
+    const f = await req.formData(), c = await caches.open(COMP); for (const k of await c.keys()) await c.delete(k); let n = 0;
+    for (const x of f.getAll('fotos')) if (x && x.size) await c.put(`compartido/${++n}`, new Response(x, {headers: {'content-type': x.type || 'image/jpeg'}}));
+    const t = [...new Set(['title', 'text', 'url'].map(k => String(f.get(k) || '').trim()).filter(Boolean))].join('\n'); if (t) await c.put('compartido/texto', new Response(t));
+  } catch (e) { /* se abre la app igualmente */ }
+  return Response.redirect(new URL('./#compartido', self.registration.scope).href, 303);
+}
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
+  if (req.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/compartir')) { e.respondWith(compartido(req)); return; }
   if (req.method !== 'GET' || url.hostname.endsWith('openfoodfacts.org')) return;
   const own = url.origin === location.origin, font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
   if (!own && !font) return;

@@ -1,57 +1,48 @@
-NOVALIFT · versión 9
+NOVALIFT · versión 10
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v9.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v10.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v9 pulsa Ctrl+A para seleccionar los 20 archivos y arrástralos a la
+3. Dentro de la carpeta Novalift-v10 pulsa Ctrl+A para seleccionar los 21 archivos y arrástralos a la
    página. Importante: arrastra los archivos, no la carpeta.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
    y vuelve a abrirla (puede hacer falta dos veces).
 
-- Esta versión sustituye a la 8: si no la subiste, sube solo esta.
 - config.js no viene a propósito: el tuyo lleva tu clave de avisos. No lo toques.
 - No hay que tocar Firebase, ni las reglas, ni la app Novalift Pasos.
-- La carpeta anim del repositorio ya no se usa. Puedes borrarla (ábrela, botón «···» de arriba a la
-  derecha > Delete directory) o dejarla: no molesta.
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Ejercicios
-- Los vídeos se han cambiado por un visor 3D: 190 ejercicios (55 nuevos) y los movimientos del
-  calentamiento, a 60 imágenes por segundo si el móvil puede. Se gira con el dedo y tiene cámara
-  lenta, vistas y pantalla completa. La explicación también se puede escuchar en voz alta.
-  Antes ocupaban 14 MB; ahora, alrededor de 1 MB.
-- «Haz la serie conmigo»: la figura marca el ritmo y la app cuenta las repeticiones en voz alta.
-- 14 estiramientos guiados en 3D, elegidos según lo que hayas entrenado.
-- Máquinas: primero las que usas, y filtros por material (barra, mancuernas, polea...).
-- Muñeco claro o metálico, a tu gusto (Ajustes > Entreno).
-- Al crear un ejercicio propio puedes elegir qué animación lleva.
-- «Si está ocupada, prueba con»: ejercicios parecidos en cada ficha.
-- El botón «atrás» del móvil ya no saca de la app: cierra la ventana que tengas abierta.
 Entreno
-- Diez programas ya hechos, superseries, nota del entreno e imagen para compartir.
-- Compartir rutinas con un QR o un enlace.
-- En las máquinas eliges si apuntas el peso total o el de cada lado.
+- Editar un entreno de otro día: añadir ejercicios o series, cambiar pesos o borrar. Está en «Esta
+  semana» (toca el día), en el calendario y en cada entreno del historial.
+- Apuntar un entreno de un día que se te pasó, desde una de tus rutinas o vacío.
+- Si te olvidas de terminar, el entreno se guarda solo cuando llevas una hora sin apuntar nada, con lo
+  que ya habías hecho. El tiempo se cambia en Ajustes > Entreno (o se desactiva).
+- 26 máquinas y ejercicios nuevos, con su animación 3D, consejos, errores, pesos y rangos: curl de
+  bíceps sentado, curl en polea alta, press de pecho ancho de discos, press en polea, tracción
+  vertical, jalón de discos, remo bajo de discos, pullover, remo en multipower, extensión lumbar, press de
+  hombros de discos, sentadilla con cinturón, zancada en multipower, femoral de pie, hip thrust en
+  multipower, cadera de pie (abducción y extensión), peso muerto en máquina, rumano en multipower,
+  gemelos en multipower, gemelos sentado con piernas estiradas, rotación de torso, abdominal total,
+  ciclo indoor, bici reclinada y cinta curva. En total, 216 ejercicios.
+- Cada máquina dice el nombre que suele llevar escrito (Arm Curl, Low Row…) y se puede buscar por él.
+- Otros deportes (pádel, fútbol, senderismo…) y sesiones de movilidad para los días de descanso.
+Rangos de fuerza
+- Cada ejercicio tiene su propia escala, según tu peso y tu sexo. Antes las máquinas usaban una cuenta
+  demasiado fácil: por eso los fondos en máquina daban Platino.
+- El rango de un músculo es la media de tus mejores ejercicios. Pesan más los que mejor lo miden, y
+  solo con máquinas no se pasa de Oro.
+- Es normal que algún rango baje al actualizar: tu fuerza es la misma, ha cambiado la vara de medir.
 Nutrición
-- 126 recetas propias, menú del día que cuadra con tus macros, mis platos y lista de la compra.
-- «Con lo que tengo»: marcas lo que hay en casa y te dice qué recetas puedes hacer y qué falta.
-- Lector de etiquetas: si un código de barras no está, haces una foto a la tabla nutricional. Se lee
-  dentro del móvil, gratis y sin enviar la foto. La primera vez descarga 9 MB.
-- El código de barras ya funciona también en iPhone.
-- Escribir o dictar lo que has comido, repetir lo de ayer, 167 alimentos nuevos y búsqueda de productos
-  de súper por su nombre o su marca.
-- Tu gasto real: compara lo que comes con tu peso y ajusta tus objetivos.
-Progreso
-- Músculos trabajados en 3D, medidas corporales y resumen del mes para compartir.
-- Calendario de entrenos, 32 logros y fotos de progreso (se guardan solo en el móvil).
-Tus datos
-- Descargar todo en Excel e importar entrenos de Hevy o Strong (Ajustes > Tus datos).
+- Recetas desde una captura, una foto o un texto copiado: se guardan solas con ingredientes, calorías,
+  macros y pasos. La imagen se lee dentro del móvil y no se envía a ningún sitio.
+- En Android, «Compartir > Novalift» desde la galería o el navegador.
+- Tus recetas salen en el recetario con las demás y entran en los menús.
+- Menú de la semana con la lista de la compra ya sumada.
+- 26 alimentos nuevos de cocina (harinas, nata, masas, siropes…). En total, 383.
 
-LICENCIAS
-Todo lo de otros está en LICENCIAS.txt y en Ajustes > Acerca de. Son licencias que permiten usarlo
-gratis o cobrando, siempre que se mantengan esos créditos. No borres ese archivo.
-
-PARA CAMBIAR LA APP MÁS ADELANTE
-Si se modifica algún archivo, cambia también el número de VERSION al principio de sw.js para que los
-móviles descarguen lo nuevo.
+ARCHIVOS
+- 21 archivos: 20 que ya tenías y uno nuevo, lector-texto.js.
+- Licencias en LICENCIAS.txt.

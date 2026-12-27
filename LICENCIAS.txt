@@ -16,7 +16,7 @@ recetas, dibujos y textos) es propio de Novalift.
    Licencia Apache 2.0 (texto al final).
    Modificados: convertidos a ONNX, reducidos a letras latinas y a 16 bits.
 
-3. MOTOR DEL LECTOR (archivos lector-motor.js y lector-motor.bin)
+3. MOTOR DEL LECTOR (archivos lector-motor.js y lector-motor.bin; lo usan lector.js y lector-texto.js)
    ONNX Runtime Web · https://github.com/microsoft/onnxruntime
    Licencia MIT (texto abajo). lector-motor.bin es su archivo .wasm comprimido.
 
