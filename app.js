@@ -1,3 +1,6 @@
+/* respuesta de Google al entrar desde la app instalada en iPhone o iPad: se lee y se quita de la dirección antes de nada */
+const GOO_LS = 'novalift-google';
+const GOO_BACK = (() => { try { const h = location.hash; if (!/[#&](access_token|error)=/.test(h) || !/[#&]state=/.test(h)) return null; const q = new URLSearchParams(h.slice(1)); history.replaceState(null, '', location.pathname + location.search); return {tok: q.get('access_token') || '', err: q.get('error') || '', st: q.get('state') || ''}; } catch (e) { return null; } })();
 (() => {
 'use strict';
 const G = window.GYMDATA || {groups: [], eq: {}, ex: [], starters: [], foods: []};
@@ -2292,8 +2295,8 @@ function fbDB(fs){
 async function dbInit(){
   const fb = window.firebase;
   if (!fb || !fb.auth) { setSync('local'); return afterSync(); }
-  try { if (!fb.apps.length) fb.initializeApp(FB_CFG); FBA = fb.auth(); } catch (e) { setSync('local'); return afterSync(); }
-  FBA.getRedirectResult().catch(e => loginErr(e));
+  try { if (!fb.apps.length) fb.initializeApp(FB_CFG); FBA = fb.auth(); FBA.languageCode = 'es'; } catch (e) { setSync('local'); return afterSync(); }
+  if (IOSAPP) gooVuelta(); else FBA.getRedirectResult().catch(e => loginErr(e));
   let first = true;
   FBA.onAuthStateChanged(async u => {
     if (u) {
@@ -2314,9 +2317,43 @@ function syncText(){
     || `Sin conexión con tu cuenta (${mail}): todo se guarda en el móvil y se sube solo cuando vuelva la red.`;
 }
 
-/* En el iPhone, la app instalada abre Google en una ventana aparte y la respuesta se pierde al volver: se quedaba
-   pidiendo entrar una y otra vez. Ahí se entra con correo y contraseña. */
+/* En iPhone y iPad, la app instalada no puede usar la ventana de Google de Firebase: la respuesta se queda en otro dominio y
+   se volvía a pedir la entrada. Ahí se va a Google directamente y Google responde a esta misma página (GOO_BACK, en 01_base).
+   Hace falta que la dirección de la app esté en los «URIs de redireccionamiento autorizados» del cliente web, en Google Cloud. */
 const IOSAPP = navigator.standalone === true;
+const GOO_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+let GOO_ID = '';
+/* el ID de cliente (público) lo da el propio Firebase */
+async function gooId(){
+  if (GOO_ID) return GOO_ID;
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=' + FB_CFG.apiKey, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({providerId: 'google.com', continueUri: GOO_URL})}), j = await r.json().catch(() => ({}));
+  const id = j.authUri ? new URL(j.authUri).searchParams.get('client_id') : '';
+  if (!id) throw {goo: 'G1', det: (j.error && j.error.message) || 'sin ID, ' + r.status};
+  return (GOO_ID = id);
+}
+async function gooIr(){
+  let id; try { id = await gooId(); } catch (e) { return gooFallo(e.goo || 'G0', e.det || (e && e.message) || ''); }
+  const st = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  lss(GOO_LS, JSON.stringify({st, at: Date.now()}));
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id: id, redirect_uri: GOO_URL, response_type: 'token', scope: 'openid email profile', state: st, prompt: 'select_account'}));
+  setTimeout(() => { if (LG.busy) { LG.busy = false; if ($('#login') && !$('#login').hidden) renderLogin(); } }, 4000);
+}
+function gooFallo(c, det){
+  LG.busy = false; LG.msg = '';
+  LG.err = (c === 'G0' ? 'No se ha podido conectar con Google. Comprueba tu conexión.' : det === 'access_denied' ? 'Has cancelado la entrada con Google.' : 'Google no ha podido entrar. Inténtalo otra vez o entra con tu correo, aquí abajo.') + (det === 'access_denied' ? '' : ` [${c}${det ? ': ' + String(det).slice(0, 90) : ''}]`);
+  if ($('#login') && !$('#login').hidden) renderLogin();
+}
+/* al volver de Google: true si ha entrado o lo está intentando */
+async function gooVuelta(){
+  let m = null; try { m = JSON.parse(lsg(GOO_LS) || 'null'); } catch (e) { /* nada */ }
+  if (!GOO_BACK) { if (m && !FBA.currentUser) { lss(GOO_LS, ''); if (Date.now() - m.at < 6e5) LG.err = 'La entrada con Google no se ha completado. Inténtalo otra vez o entra con tu correo, aquí abajo. [G2]'; } return; }
+  lss(GOO_LS, '');
+  if (!m || m.st !== GOO_BACK.st) return gooFallo('G3', 'la respuesta no es de este dispositivo');
+  if (GOO_BACK.err || !GOO_BACK.tok) return gooFallo('G4', GOO_BACK.err);
+  LG.busy = true;
+  try { await FBA.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(null, GOO_BACK.tok)); LG.busy = false; }
+  catch (e) { gooFallo('G5', (e && (e.code || e.message)) || ''); }
+}
 const tienePass = u => ((u && u.providerData) || []).some(p => p && p.providerId === 'password');
 /* pantalla de entrada */
 const LG = {mode: 'in', busy: false, err: '', msg: ''};
@@ -2334,15 +2371,15 @@ function renderLogin(){
    <h1>Nova<span class="lgy">lift</span></h1>
    <p class="lgsub">Entra para guardar tus entrenos, pesos y comidas en tu cuenta. Los tendrás en cualquier móvil.</p>
    ${privCheck()}
-   ${IOSAPP ? `<p class="lgios">${up ? 'Crea tu cuenta con tu correo y la contraseña que quieras.' : '<b>¿Es tu primera vez?</b> Toca «Créala», abajo, y pon tu correo y la contraseña que quieras.'}</p>` : `<button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
-   <div class="lgor"><span>o con tu correo</span></div>`}
+   <button class="btn lggoo" data-a="lgGoogle"${LG.busy ? ' disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
+   <div class="lgor"><span>o con tu correo</span></div>
    <label class="f">Correo<input class="in" type="email" id="lgMail" autocomplete="email" inputmode="email" placeholder="tu@correo.com"></label>
    <label class="f">Contraseña<input class="in" type="password" id="lgPass" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Mínimo 6 caracteres' : 'Tu contraseña'}" data-enter="lgMailGo"></label>
    ${LG.err ? `<p class="err">${esc(LG.err)}</p>` : ''}${LG.msg ? `<p class="lgok">${esc(LG.msg)}</p>` : ''}
    <button class="btn pri big" data-a="lgMailGo"${LG.busy ? ' disabled' : ''}>${LG.busy ? '<span class="spin"></span>' : up ? 'Crear cuenta' : 'Entrar'}</button>
    <button class="link" data-a="lgSwitch">${up ? '¿Ya tienes cuenta? Entra' : '¿No tienes cuenta? Créala'}</button>
    ${up ? '' : '<button class="link" data-a="lgReset">¿Has olvidado la contraseña?</button>'}
-   ${IOSAPP ? '<details class="lgya"><summary>Ya tenía cuenta con Google</summary><p>En la app del iPhone, Google no puede entrar. Ponle una contraseña a tu cuenta y no perderás nada:</p><ol><li>Abre la página de Novalift en <b>Safari</b> (no desde el icono) y entra con Google.</li><li>Ve a <b>Ajustes › Tu cuenta › Poner contraseña</b>.</li><li>Vuelve aquí y entra con ese correo y esa contraseña.</li></ol></details>' : ''}
+   ${IOSAPP ? '<details class="lgya"><summary>¿Google no te deja entrar?</summary><p>Si ya tenías cuenta con Google, ponle una contraseña y no perderás nada:</p><ol><li>Abre la página de Novalift en <b>Safari</b> (no desde el icono) y entra con Google.</li><li>Ve a <b>Ajustes › Tu cuenta › Poner contraseña</b>.</li><li>Vuelve aquí y entra con ese correo y esa contraseña.</li></ol></details>' : ''}
    <button class="link lgskip" data-a="lgSkip">Seguir sin cuenta (solo en este móvil)</button></div>`;
 }
 function loginErr(e){
@@ -2352,11 +2389,12 @@ function loginErr(e){
     'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Vuelve a pulsar o entra con tu correo.',
     'auth/operation-not-allowed': 'Ese método de acceso no está activado en Firebase (Authentication → Método de acceso).', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).',
     'auth/network-request-failed': 'Sin conexión. Conéctate a internet para entrar.', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.'}[c];
-  LG.busy = false; LG.err = IOSAPP && /email-already|credential|wrong-pass/.test(c) && m ? m + ' Si la creaste con Google, mira abajo «Ya tenía cuenta con Google».' : m ?? ('No se ha podido entrar' + (c ? ` (${c})` : '') + '.'); LG.msg = '';
+  LG.busy = false; LG.err = IOSAPP && /email-already|credential|wrong-pass/.test(c) && m ? m + ' Si la creaste con Google, toca «Continuar con Google».' : m ?? ('No se ha podido entrar' + (c ? ` (${c})` : '') + '.'); LG.msg = '';
   if ($('#login') && !$('#login').hidden) renderLogin(); else if (LG.err) toast(LG.err);
 }
 A.lgGoogle = async () => {
   if (!FBA || !privGate()) return; LG.busy = true; LG.err = ''; renderLogin();
+  if (IOSAPP) return gooIr();
   const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({prompt: 'select_account'});
   try { await FBA.signInWithPopup(prov); LG.busy = false; }
   catch (e) {
@@ -2377,7 +2415,7 @@ A.lgSwitch = () => { const mail = ($('#lgMail') || {}).value || ''; LG.mode = LG
 A.lgReset = async () => {
   const mail = (($('#lgMail') || {}).value || '').trim();
   if (!mail) { LG.err = 'Escribe tu correo arriba y vuelve a pulsar.'; LG.msg = ''; renderLogin(); return; }
-  try { await FBA.sendPasswordResetEmail(mail); LG.err = ''; LG.msg = 'Te he enviado un correo para cambiar la contraseña.'; } catch (e) { loginErr(e); return; }
+  try { await FBA.sendPasswordResetEmail(mail); LG.err = ''; LG.msg = 'Si hay una cuenta con ese correo, te llegará un mensaje para cambiar la contraseña. Mira también en «Spam».'; } catch (e) { loginErr(e); return; }
   renderLogin(); $('#lgMail').value = mail;
 };
 A.lgSkip = () => { lss(SKIP_LS, '1'); hideLogin(); toast('Puedes entrar cuando quieras desde Ajustes'); maybeOnboard(); };
@@ -2400,7 +2438,7 @@ function accountCard(){
 function pwSheet(){
   const u = SYNC.user; if (!u) return;
   openSheet({kind: 'pw', cls: 'narrow', st: {p: '', busy: false, err: ''}, render: o => ({h: `<h2>Poner contraseña</h2>${xBtn}`,
-    b: `<p>Así también podrás entrar con <b>${esc(u.email || '')}</b> y esta contraseña. Hace falta en la app instalada del iPhone, donde Google no funciona. Tu cuenta y tus datos son los mismos.</p><label class="f">Contraseña nueva<input class="in" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" data-f="pwV" data-enter="pwGo" value="${esc(o.st.p)}"></label><p class="note">No pongas la de tu Gmail: elige otra.</p>${o.st.err ? `<p class="err">${esc(o.st.err)}</p>` : ''}`,
+    b: `<p>Así también podrás entrar con <b>${esc(u.email || '')}</b> y esta contraseña. Es útil si en algún móvil no te deja entrar con Google. Tu cuenta y tus datos son los mismos.</p><label class="f">Contraseña nueva<input class="in" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" data-f="pwV" data-enter="pwGo" value="${esc(o.st.p)}"></label><p class="note">No pongas la de tu Gmail: elige otra.</p>${o.st.err ? `<p class="err">${esc(o.st.err)}</p>` : ''}`,
     f: `<button class="btn pri" data-a="pwGo"${o.st.busy ? ' disabled' : ''}>${o.st.busy ? '<span class="spin"></span>' : 'Guardar'}</button>`})});
 }
 FI.pwV = (t, ev, o) => { o.st.p = t.value; };
@@ -5813,7 +5851,7 @@ function preCard(d, day, filas){
 SECTIONS.push({t: 'Preentreno', k: 'preentreno pre entreno antes de entrenar que comer tomar energia hidratos miel crema de arroz cafe cafeina', ic: 'pre', fn: () => { go('nutricion'); preSheet(ds()); }});
 
 /* ===== novedades de la versión y licencias ===== */
-const NOV_V = '12.2', NOV_LS = 'novalift-novedades';
+const NOV_V = '12.3', NOV_LS = 'novalift-novedades';
 const NOVS = [
   ['libro', 'La guía, dentro de la app', 'Todo lo que puedes hacer con Novalift, con imágenes. Está en Ajustes: ábrela o descárgala en PDF.', () => { go('ajustes'); jumpTo('guia'); }],
   ['pre', 'Preentreno a tu medida', 'Dile qué vas a entrenar y cuánto falta: te propone qué tomar, con cantidades para tu peso, y lo apuntas con un toque.', () => { go('nutricion'); preSheet(ds()); }],

@@ -1,24 +1,27 @@
-NOVALIFT · versión 12.2
+NOVALIFT · versión 12.3
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v12.2.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v12.3.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v12.2 pulsa Ctrl+A para seleccionar los 22 archivos y arrástralos a la
+3. Dentro de la carpeta Novalift-v12.3 pulsa Ctrl+A para seleccionar los 22 archivos y arrástralos a la
    página. Importante: arrastra los archivos, no la carpeta.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
    y vuelve a abrirla (puede hacer falta dos veces).
 
 - config.js no viene a propósito: el tuyo lleva tu clave de avisos. No lo toques.
-- No hay que tocar Firebase, ni las reglas, ni la app Novalift Pasos.
+- No hay que tocar las reglas de Firebase ni la app Novalift Pasos.
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Arreglado: en el iPhone no se podía entrar con Google
-- Con la app instalada, Google aceptaba la cuenta pero volvía a salir la pantalla de entrada. Ahora ahí
-  se entra con correo y contraseña, que sí funciona, y la app lo explica.
-- Quien ya tenía cuenta con Google puede ponerle una contraseña en Ajustes › Tu cuenta (desde Safari, un
-  ordenador o un Android) sin perder nada.
+Entrar con Google desde el iPhone y el iPad
+- Vuelve el botón «Continuar con Google» en la app instalada, con otra forma de entrar.
+- ANTES de subirla hay que añadir la dirección de la app en Google Cloud (Credenciales > Web client >
+  URIs de redireccionamiento autorizados): https://jorgesierrilla-cmd.github.io/Novalift/
+- Si algo falla, la pantalla de entrada enseña un código entre corchetes, por ejemplo [G5].
+- El correo para recuperar la contraseña llega en español, y la app avisa de mirar en «Spam».
+- También se puede entrar con correo y contraseña, y ponerle contraseña a una cuenta de Google
+  en Ajustes › Tu cuenta.
 La guía, dentro de la app
 - En Ajustes, arriba del todo: abrirla o descargarla en PDF. También sale al buscar «guía» con la lupa.
 - Se descarga solo cuando alguien la abre; después funciona sin conexión.
@@ -33,7 +36,7 @@ Cambios pequeños
 - Alimento nuevo: crema de arroz. Ya son 384.
 - Quitadas las marcas de máquinas de las palabras ocultas del buscador.
 - En Ajustes se explica mejor de dónde salen los valores de los alimentos.
-Si vienes de la versión 10, este zip ya incluye todo lo de la 11, la 12 y la 12.1 (ejercicios en 3D corregidos y 24
+Si vienes de la versión 10, este zip ya incluye todo lo de la 11, la 12, la 12.1 y la 12.2 (ejercicios en 3D corregidos y 24
 máquinas nuevas). No hace falta subirlas antes.
 
 ARCHIVOS
