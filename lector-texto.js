@@ -33,15 +33,17 @@ function recorte(px, w, h, b){ const W = Math.max(8, Math.min(1400, Math.round(b
 
 /* trozo de la imagen */
 const corta = (px, w, y0, y1) => px.subarray(y0 * w * 4, y1 * w * 4);
-async function lee(px, w, h){
+async function lee(px, w, h, tk){
   const {det, rec} = await inicia(); const M = [.485, .456, .406], D = [.229, .224, .225];
   const busca = async (px, w, h, L) => { const k = Math.min(1.5, L / Math.max(w, h)), H = Math.max(32, Math.round(h * k / 32) * 32), W = Math.max(32, Math.round(w * k / 32) * 32), im = reduce(px, w, h, W, H), x = new Float32Array(3 * W * H), N = W * H; for (let i = 0; i < N; i++) { x[i] = (im[i * 3 + 2] / 255 - M[0]) / D[0]; x[N + i] = (im[i * 3 + 1] / 255 - M[1]) / D[1]; x[2 * N + i] = (im[i * 3] / 255 - M[2]) / D[2]; }
     const r = await det.run({[det.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, H, W])}), P = r[det.outputNames[0]].data; return cajas(P, W, H).map(b => ({x: b.x * w / W, y: b.y * h / H, w: b.w * w / W, h: b.h * h / H, a: Math.abs(b.a) < .03 ? 0 : b.a})).filter(b => b.h > 7 && b.w > 7); };
   /* trozos casi cuadrados que se montan un poco; cada línea se queda en el trozo donde cae su centro */
   const T = Math.max(600, Math.round(w * 1.15)), so = Math.round(T * .12), n = h <= T * 1.15 ? 1 : Math.ceil((h - so) / (T - so)), paso = n > 1 ? (h - T) / (n - 1) : 0; let bs = [];
   for (let i = 0; i < n; i++) { const y0 = Math.round(i * paso), y1 = n > 1 ? Math.min(h, y0 + T) : h, r = await busca(corta(px, w, y0, y1), w, y1 - y0, 960), c0 = i ? y0 + (T - paso) / 2 : -1, c1 = i < n - 1 ? y1 - (T - paso) / 2 : h + 1; for (const b of r) { b.y += y0; if (b.y >= c0 && b.y < c1) bs.push(b); } avisa('lee', {p: .3 * (i + 1) / n}); }
-  bs = bs.sort((a, b) => a.y - b.y).slice(0, 170); const out = []; let i = 0;
-  for (const b of bs) { const c = recorte(px, w, h, b), y = await rec.run({[rec.inputNames[0]]: new ort.Tensor('float32', c.o, [1, 3, 48, c.W])}), z = y[rec.outputNames[0]], [, TT, C] = z.dims, q = z.data; let s = '', p = -1, cf = 0, k = 0; for (let t = 0; t < TT; t++) { let m = 0, v = -1e9; for (let j = 0; j < C; j++) { const e = q[t * C + j]; if (e > v) { v = e; m = j; } } if (m !== p && m) { s += CH[m]; cf += v; k++; } p = m; } if (s.trim() && k && cf / k > .5) out.push({t: s.trim(), x: b.x - b.w / 2, y: b.y, w: b.w, h: b.h * .62, c: cf / k}); avisa('lee', {p: .3 + .7 * ++i / bs.length}); }
+  bs = bs.sort((a, b) => a.y - b.y).slice(0, tk ? 420 : 170); const out = []; let i = 0;
+  /* en un ticket no hace falta leer la columna de precios: solo saber que está */
+  if (tk && bs.length > 12) { const I = bs.map(b => b.x - b.w / 2).sort((a, b) => a - b), D = bs.map(b => b.x + b.w / 2).sort((a, b) => a - b), x0 = I[Math.floor(I.length * .06)], x1 = D[Math.floor(D.length * .94)], lim = x0 + (x1 - x0) * .57; bs = bs.filter(b => { if (b.x - b.w / 2 < lim || b.w > (x1 - x0) * .24) return true; out.push({t: '', x: b.x - b.w / 2, y: b.y, w: b.w, h: b.h * .62, a: b.a, c: 0}); return false; }); }
+  for (const b of bs) { const c = recorte(px, w, h, b), y = await rec.run({[rec.inputNames[0]]: new ort.Tensor('float32', c.o, [1, 3, 48, c.W])}), z = y[rec.outputNames[0]], [, TT, C] = z.dims, q = z.data; let s = '', p = -1, cf = 0, k = 0; for (let t = 0; t < TT; t++) { let m = 0, v = -1e9; for (let j = 0; j < C; j++) { const e = q[t * C + j]; if (e > v) { v = e; m = j; } } if (m !== p && m) { s += CH[m]; cf += v; k++; } p = m; } if (s.trim() && k && cf / k > .5) out.push({t: s.trim(), x: b.x - b.w / 2, y: b.y, w: b.w, h: b.h * .62, a: b.a, c: cf / k}); avisa('lee', {p: .3 + .7 * ++i / bs.length}); }
   return {out, w, h};
 }
-self.onmessage = async e => { const m = e.data; try { if (m.t === 'prepara') { await inicia(); self.postMessage({t: 'listo'}); } else if (m.t === 'lee') { const r = await lee(new Uint8ClampedArray(m.px), m.w, m.h); self.postMessage({t: 'fin', ...r}); } } catch (x) { self.postMessage({t: 'error', e: String(x && x.message || x)}); } };
+self.onmessage = async e => { const m = e.data; try { if (m.t === 'prepara') { await inicia(); self.postMessage({t: 'listo'}); } else if (m.t === 'lee') { const r = await lee(new Uint8ClampedArray(m.px), m.w, m.h, m.tk); self.postMessage({t: 'fin', ...r}); } } catch (x) { self.postMessage({t: 'error', e: String(x && x.message || x)}); } };

@@ -1,9 +1,9 @@
-NOVALIFT · versión 12.3
+NOVALIFT · versión 14
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v12.3.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v14.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v12.3 pulsa Ctrl+A para seleccionar los 22 archivos y arrástralos a la
+3. Dentro de la carpeta Novalift-v14 pulsa Ctrl+A para seleccionar los 23 archivos y arrástralos a la
    página. Importante: arrastra los archivos, no la carpeta.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
@@ -14,31 +14,42 @@ CÓMO ACTUALIZAR (un solo paso)
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Entrar con Google desde el iPhone y el iPad
-- Vuelve el botón «Continuar con Google» en la app instalada, con otra forma de entrar.
-- ANTES de subirla hay que añadir la dirección de la app en Google Cloud (Credenciales > Web client >
-  URIs de redireccionamiento autorizados): https://jorgesierrilla-cmd.github.io/Novalift/
-- Si algo falla, la pantalla de entrada enseña un código entre corchetes, por ejemplo [G5].
-- El correo para recuperar la contraseña llega en español, y la app avisa de mirar en «Spam».
-- También se puede entrar con correo y contraseña, y ponerle contraseña a una cuenta de Google
-  en Ajustes › Tu cuenta.
-La guía, dentro de la app
-- En Ajustes, arriba del todo: abrirla o descargarla en PDF. También sale al buscar «guía» con la lupa.
-- Se descarga solo cuando alguien la abre; después funciona sin conexión.
-Preentreno (en Nutrición, aparte de las comidas)
-- Eliges qué vas a entrenar (calistenia, fuerza pesada, pesas, bici o correr, deporte intenso o algo
-  suave) y cuánto falta: 15-30 minutos, 1 hora o 2-3 horas.
-- Te propone hasta 3 opciones a la vez, con cantidades para tu peso, y puedes ver otras. Hay 25.
-- Se apunta con un toque y cuenta en las calorías del día. Se puede deshacer.
-- Si has comido hace poco, te dice que seguramente no necesitas nada más.
-- Filtros: sin lácteos, sin gluten y vegano.
-Cambios pequeños
-- Alimento nuevo: crema de arroz. Ya son 384.
-- Quitadas las marcas de máquinas de las palabras ocultas del buscador.
-- En Ajustes se explica mejor de dónde salen los valores de los alimentos.
-Si vienes de la versión 10, este zip ya incluye todo lo de la 11, la 12, la 12.1 y la 12.2 (ejercicios en 3D corregidos y 24
-máquinas nuevas). No hace falta subirlas antes.
+Entreno
+- Cuánto peso poner hoy: en cada ejercicio la app te dice si toca subir, repetir, bajar un poco o hacer
+  un día suave. Si el ejercicio es nuevo, calcula con qué peso empezar. Se quita en Ajustes > Entreno.
+- Repaso de la semana: de lunes a miércoles, en Entreno. Qué has mejorado, qué ha faltado y hasta tres
+  consejos. Las semanas anteriores están en Progreso.
+- Aviso del descanso con el móvil bloqueado o en otra app (solo Android). Te lo ofrece la primera vez.
+Nutrición
+- Imágenes nuevas en 3D en las 142 recetas y en las 25 ideas del preentreno. Las recetas que añades tú
+  llevan la del plato que más se parece, con el aviso «Imagen orientativa», o tu propia foto.
+- Cambiar un ingrediente de una receta: los macros se recalculan y te dice si tienes un sustituto en casa.
+- Compartir una receta como imagen.
+- Gasta antes: lo fresco que lleva días en la despensa, para usarlo o congelarlo.
+Las imágenes van en un archivo nuevo, platos.bin. El móvil lo baja una sola vez, la primera que abres
+las recetas, y luego funciona sin internet.
+
+LO QUE YA TRAÍA LA 13 (si no la subiste, va incluida aquí)
+Tu despensa (en Nutrición > Mi despensa)
+- Pasa el ticket de la compra con una foto o una captura: Mercadona, Carrefour y otros súper. La app
+  saca los productos, deja fuera lo que no es comida y te deja corregir antes de guardar. Lo que
+  corrijas se recuerda.
+- El ticket se lee dentro del móvil: no se envía a ningún sitio.
+- Cada cosa está en «Bastante», «Poco» o «Nada». Lo que apuntas en tu día se va restando solo.
+- Lo que tachas en la lista de la compra pasa a la despensa, y a la compra solo va lo que falta.
+¿Qué ceno hoy?
+- Tres platos que cuadran con las calorías y la proteína que te quedan, con lo que tienes en casa.
+- También para el desayuno, la comida y la merienda.
+Menú del día y de la semana
+- Interruptor «Con lo que tengo en casa» para comprar lo menos posible.
+- En la semana puedes marcar los días que llevas tupper o comes fuera: el menú les guarda su parte.
+Recetas y alimentos
+- 16 recetas nuevas con cosas de la compra habitual. Ya son 142.
+- 32 alimentos nuevos (longaniza, lomo adobado, mollete, queso cheddar, noodles...). Ya son 416.
+- Puedes poner la foto de tu plato en cualquier receta. Se queda en tu móvil.
+La guía en PDF está actualizada (28 páginas).
+Si vienes de una versión anterior, este zip ya lo incluye todo. No hace falta subir las otras antes.
 
 ARCHIVOS
-- Los 21 archivos de siempre y uno nuevo: guia.pdf (la guía).
+- Los 22 archivos de siempre y uno nuevo: platos.bin (las imágenes de los platos).
 - Licencias en LICENCIAS.txt.

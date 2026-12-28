@@ -3,7 +3,8 @@ NOVALIFT · LICENCIAS DE TERCEROS
 
 Novalift usa algunas piezas hechas por otras personas. Estas son sus licencias.
 Todo lo demás (programa, animaciones, aparatos en 3D, músculos, ropa, iconos,
-recetas, dibujos y textos) es propio de Novalift.
+recetas, imágenes de los platos y textos) es propio de Novalift. Las imágenes de los
+platos están modeladas y calculadas en 3D con Blender; no son fotos de platos reales.
 
 1. MALLA BASE DEL CUERPO 3D (archivo m3d.bin)
    Proyecto MakeHuman · https://static.makehumancommunity.org
