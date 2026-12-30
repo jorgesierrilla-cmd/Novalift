@@ -1,10 +1,10 @@
-NOVALIFT · versión 21
+NOVALIFT · versión 22
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v21.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v22.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v21 pulsa Ctrl+A para seleccionarlo todo (28 archivos y la carpeta
-   «avisos») y arrástralo a la página. Importante: arrastra lo de dentro, no la carpeta Novalift-v21.
+3. Dentro de la carpeta Novalift-v22 pulsa Ctrl+A para seleccionarlo todo (29 archivos y la carpeta
+   «avisos») y arrástralo a la página. Importante: arrastra lo de dentro, no la carpeta Novalift-v22.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
    y vuelve a abrirla (puede hacer falta dos veces).
@@ -15,7 +15,22 @@ CÓMO ACTUALIZAR (un solo paso)
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Aquí va todo junto, desde la 15. Sube solo esta. Si ya has subido la 18, la 19 o la 20, súbela encima y ya está.
+Aquí va todo junto, desde la 15. Sube solo esta. Si ya has subido la 21, súbela encima y ya está: en
+Firebase no hay que tocar nada más.
+
+DE LA 22
+- La imagen de tu perfil: una foto tuya (de la galería o de la cámara, y la encuadras con el dedo), una imagen
+  copiada de internet, el muñeco 3D en 28 posturas, 72 emojis o 23 iconos, con 16 fondos. Se cambia en
+  Amigos › Mi perfil › Editar. La foto va muy reducida y solo la ven los amigos que aceptes; a quien te busque le
+  sale tu muñeco, emoji o icono.
+- Al añadir comida, lo primero que sale es lo que sueles tomar a esa hora, con tu cantidad: se apunta con un toque.
+  Y al escribir vale «lo de siempre», «lo de ayer y un plátano»…
+- «Repetir lo del lunes»: si ayer no apuntaste esa comida, te ofrece el último día que sí.
+- Buscador en Progreso › Historial: «press banca», «pierna noviembre»…
+- El buscador general (la lupa) enseña los resultados por partes: ejercicios, comida, recetas, pantallas…
+- Manda una rutina o un entreno como texto por WhatsApp, y pega aquí los que compartes desde Strong o Hevy.
+- En cada músculo, cuándo lo entrenaste por última vez.
+
 
 DE LA 21
 - Escribir o pegar un entreno ya hecho: «press banca 60x10, 60x9», «3 series de 10 con 60 kg», «dominadas 10/8/7»…
@@ -169,9 +184,9 @@ La guía en PDF está actualizada (35 páginas).
 Si vienes de una versión anterior, este zip ya lo incluye todo. No hace falta subir las otras antes.
 
 ARCHIVOS
-- 28 archivos. Son nuevos en.js (los textos en inglés), guia-en.pdf (guía corta en inglés) y
-  lector-pdf.js y lector-pdf-hilo.js (para leer los tickets en PDF), y vista.jpg (la imagen que sale al mandar
-  el enlace).
+- 29 archivos. Son nuevos en.js (los textos en inglés), guia-en.pdf (guía corta en inglés) y
+  lector-pdf.js y lector-pdf-hilo.js (para leer los tickets en PDF), vista.jpg (la imagen que sale al mandar
+  el enlace) y avatares.webp (los muñecos para la imagen de perfil).
 - La carpeta «avisos» trae solo enviar.mjs, el programa que manda los avisos desde GitHub.
 - Licencias en LICENCIAS.txt.
 
