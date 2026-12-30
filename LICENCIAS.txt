@@ -25,6 +25,10 @@ platos están modeladas y calculadas en 3D con Blender; no son fotos de platos r
    zxing-wasm · https://github.com/Sec-ant/zxing-wasm · licencia MIT (texto abajo)
    Incluye zxing-cpp · https://github.com/zxing-cpp/zxing-cpp · licencia Apache 2.0
 
+   LECTOR DE PDF (archivos lector-pdf.js y lector-pdf-hilo.js)
+   pdf.js · Copyright Mozilla Foundation · https://github.com/mozilla/pdf.js
+   Licencia Apache 2.0 (texto al final). Sin cambios.
+
 5. DATOS DE PRODUCTOS ESCANEADOS
    (c) Open Food Facts contributors · https://world.openfoodfacts.org
    Base de datos: Open Database License (ODbL) 1.0

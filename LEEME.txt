@@ -1,55 +1,245 @@
-NOVALIFT · versión 14
+NOVALIFT · versión 21
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v14.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v21.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v14 pulsa Ctrl+A para seleccionar los 23 archivos y arrástralos a la
-   página. Importante: arrastra los archivos, no la carpeta.
+3. Dentro de la carpeta Novalift-v21 pulsa Ctrl+A para seleccionarlo todo (28 archivos y la carpeta
+   «avisos») y arrástralo a la página. Importante: arrastra lo de dentro, no la carpeta Novalift-v21.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
    y vuelve a abrirla (puede hacer falta dos veces).
 
 - config.js no viene a propósito: el tuyo lleva tu clave de avisos. No lo toques.
-- No hay que tocar las reglas de Firebase ni la app Novalift Pasos.
+- Para que funcionen los amigos hay que añadir unas reglas en Firebase, una sola vez: está explicado al
+  final de este archivo. Lo demás funciona sin eso. La app Novalift Pasos no se toca.
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Entreno
-- Cuánto peso poner hoy: en cada ejercicio la app te dice si toca subir, repetir, bajar un poco o hacer
-  un día suave. Si el ejercicio es nuevo, calcula con qué peso empezar. Se quita en Ajustes > Entreno.
-- Repaso de la semana: de lunes a miércoles, en Entreno. Qué has mejorado, qué ha faltado y hasta tres
-  consejos. Las semanas anteriores están en Progreso.
-- Aviso del descanso con el móvil bloqueado o en otra app (solo Android). Te lo ofrece la primera vez.
-Nutrición
-- Imágenes nuevas en 3D en las 142 recetas y en las 25 ideas del preentreno. Las recetas que añades tú
-  llevan la del plato que más se parece, con el aviso «Imagen orientativa», o tu propia foto.
-- Cambiar un ingrediente de una receta: los macros se recalculan y te dice si tienes un sustituto en casa.
-- Compartir una receta como imagen.
-- Gasta antes: lo fresco que lleva días en la despensa, para usarlo o congelarlo.
-Las imágenes van en un archivo nuevo, platos.bin. El móvil lo baja una sola vez, la primera que abres
-las recetas, y luego funciona sin internet.
+Aquí va todo junto, desde la 15. Sube solo esta. Si ya has subido la 18, la 19 o la 20, súbela encima y ya está.
 
-LO QUE YA TRAÍA LA 13 (si no la subiste, va incluida aquí)
-Tu despensa (en Nutrición > Mi despensa)
-- Pasa el ticket de la compra con una foto o una captura: Mercadona, Carrefour y otros súper. La app
-  saca los productos, deja fuera lo que no es comida y te deja corregir antes de guardar. Lo que
-  corrijas se recuerda.
-- El ticket se lee dentro del móvil: no se envía a ningún sitio.
-- Cada cosa está en «Bastante», «Poco» o «Nada». Lo que apuntas en tu día se va restando solo.
-- Lo que tachas en la lista de la compra pasa a la despensa, y a la compra solo va lo que falta.
-¿Qué ceno hoy?
-- Tres platos que cuadran con las calorías y la proteína que te quedan, con lo que tienes en casa.
-- También para el desayuno, la comida y la merienda.
-Menú del día y de la semana
-- Interruptor «Con lo que tengo en casa» para comprar lo menos posible.
-- En la semana puedes marcar los días que llevas tupper o comes fuera: el menú les guarda su parte.
-Recetas y alimentos
-- 16 recetas nuevas con cosas de la compra habitual. Ya son 142.
-- 32 alimentos nuevos (longaniza, lomo adobado, mollete, queso cheddar, noodles...). Ya son 416.
-- Puedes poner la foto de tu plato en cualquier receta. Se queda en tu móvil.
-La guía en PDF está actualizada (28 páginas).
+DE LA 21
+- Escribir o pegar un entreno ya hecho: «press banca 60x10, 60x9», «3 series de 10 con 60 kg», «dominadas 10/8/7»…
+  Tócalo en un día sin entreno › «Escribirlo o pegarlo». Reconoce los ejercicios (antes que nada, los que tú
+  haces) y lo guarda en su día.
+- ¿Llevas meses apuntando en las notas del móvil? Pégalas enteras, con la fecha encima de cada día, y pasan todos
+  los entrenos: Ajustes › Tus datos.
+- En la ficha de cada ejercicio, «Añadir a…»: a una de tus rutinas o al entreno de ahora. «No está en mi
+  gimnasio» pasa al final de la ficha.
+- Quien estrena la app elige su rutina al entrar: dice cuántos días va a ir y si ya entrena, y le propone la que
+  mejor encaja. Antes a todo el mundo le salía la tuya, que sigue ahí, ahora también en Programas.
+- El lector de tickets entiende los formatos de Lidl, Dia, Aldi, Eroski, Consum y Alcampo. Ojo: los he probado con
+  tickets inventados. Si alguno no sale bien, mándamelo y lo ajusto.
+- Si algo falla, queda apuntado en Ajustes › Acerca de. Desde ahí se copia un informe para pasármelo: solo dice qué
+  ha fallado, la versión y el tipo de móvil.
+- En inglés quedaban unas 50 frases sin traducir en sitios poco habituales. Ya están.
+Arreglado en la 21
+- Al abrir unas lentejas por la tarde, proponía apuntarlas como merienda.
+- En «Rangos», una sola repetición salía como «1 repetición seguidas».
+
+DE LA 20
+- Cambiar el orden arrastrando: tus rutinas, los ejercicios de una rutina y los del entreno en curso. Y si la
+  máquina está ocupada, en los tres puntos del ejercicio: «Dejar para después».
+- Escribir lo que comes: ahora entiende «200 de arroz y 150 de pollo», «media pizza», «un bocata de lomo»,
+  «2 yogures de 125 g», «tortilla francesa de 2 huevos»… Probado con 480 frases, en español y en inglés.
+- 36 comidas nuevas: sopa de fideos, puré de patatas, carbonara, risotto, estofado, ensalada verde, porridge,
+  falafel, gyozas, brownie, bizcocho, gofre… Con todo lo que tienen las demás.
+- El lector de recetas entiende un mensaje escrito de corrido, listas con puntos o guiones, «medio kilo»,
+  «tomatitos», bizcochos con medidas de yogur, etc.
+- El buscador de ejercicios conoce los nombres de los gimnasios (skull crusher, jalón tras nuca, ab wheel…) y, en
+  modo gimnasio, también te enseña flexiones, burpees o comba. El de alimentos encuentra palabras a medias.
+- El consejo de peso de cada ejercicio, afinado con una simulación de 60 sesiones: ya no te hace subir y bajar una
+  y otra vez en ejercicios pequeños (de 8 a 10 kg en laterales), sube cuando haces 12, 11 y 10, y propone un día
+  suave como mucho una vez al mes, solo si de verdad llevas semanas sin mejorar.
+- En móviles pequeños o con la letra grande ya se ve entero lo que hiciste la última vez en cada serie.
+- Enviar Novalift a un amigo, con QR o enlace: Ajustes › Acerca de. Y al mandar el enlace por WhatsApp sale una
+  imagen de la app (archivo nuevo: vista.jpg).
+Arreglado en la 20
+- «200 de arroz», sin poner gramos, se apuntaba como 200 raciones, y «10 fresas» o «20 almendras» como 10 tazas o
+  20 puñados. Ahora cuentan por piezas.
+- Al importar una receta se perdían algunos pasos, y con «10 tomates cherry» contaba 10 tomates grandes.
+- En iPhone con un sistema antiguo (iOS 15 o 16) algunos fondos salían sin color.
+
+DE LA 19
+- ¿Vas cansado? En «Adaptar para hoy» puedes hacer un día suave: menos series y un 10 % menos de peso. Con un
+  toque dura toda la semana. Esos días no cuentan para el peso de la próxima vez. El repaso de la semana te lo
+  propone si llevas dos meses sin aflojar o tienes varios ejercicios atascados.
+- Toca un músculo en «Músculos trabajados»: sus series de las últimas diez semanas, de qué ejercicios salen y
+  qué añadir si vas corto.
+- En el descanso ves qué sigue, y al acabar un ejercicio el siguiente sube solo a la vista.
+- En Nutrición, «Fibra, sal y más»: lo que llevas de fibra, sal, grasa saturada y azúcar añadido, y qué
+  alimentos aportan más.
+- Las calorías, por días o en 4 semanas. Toca una barra para abrir ese día.
+- En cardio, tu velocidad media si apuntas los kilómetros.
+- Opcional, en Ajustes › Entreno: apuntar cuántas repeticiones te quedaban en cada serie (RIR).
+Arreglado en la 19
+- Si algún día tus datos no caben en el móvil (dentro de unos años), pasan solos a un sitio más grande en vez
+  de dejar de guardarse.
+- Los temporizadores de intervalos y de calentamiento se retrasaban un poco en cada cambio, y la pantalla se
+  podía apagar al calentar.
+- El Excel no incluía los pasos automáticos.
+- El repaso de la semana ya no propone comer menos si estás en el mínimo recomendable.
+
+DE LA 18
+- Adaptar para hoy, debajo de «Empezar». Dices cuánto tiempo tienes, con qué entrenas (tu gimnasio, solo
+  mancuernas, una barra o nada) y si te molesta algo, y la rutina se ajusta solo para hoy.
+- Importar una rutina: pega el texto (de WhatsApp, de tu entrenador…) o elige una captura, una foto o un PDF.
+  La app reconoce los días, los ejercicios, las series y los descansos. La revisas y la guardas.
+- Bajadas de peso (drop sets): toca el número de la serie. Pone un 20 % menos y no salta el descanso.
+- Fotos de progreso: la anterior se ve de fondo para repetir la postura, con cuenta atrás. Las antiguas se
+  guardan con su fecha y puedes compartir el antes y después.
+- Al terminar un entreno ves en qué has mejorado respecto a la última vez, ejercicio a ejercicio.
+- Peso corporal: una línea de tendencia, sin los altibajos de un día a otro.
+- En la ficha de cada ejercicio: lo máximo que has hecho con 1, 3, 5, 8, 10 y 12 repeticiones, y el
+  historial se puede tocar para abrir ese entreno.
+- Al apuntar un alimento ves cómo queda el día antes de añadirlo.
+- El cálculo de calorías tiene un mínimo sano al perder grasa.
+- En las rutinas, la plancha va en segundos y el cardio en minutos, y cuentan bien en la duración.
+Arreglado en la 18
+- El ticket en PDF de Carrefour leía la parte del pago como si fueran productos. Probado con el tuyo.
+- Al añadir un ejercicio a una rutina, el buscador no filtraba (venía de la 16).
+- Probada con el motor de Safari, el del iPhone: ahí las fotos de progreso podían no guardarse. Arreglado.
+- En iPhone con un iOS anterior al 16.4, la 16 y la 17 no llegaban a abrirse. Ya sí.
+- Si cierras sesión con algo sin subir, la app lo sube antes o te avisa. Y al recuperar la conexión, se
+  sincroniza sola.
+- La columna «Anterior» comparaba mal si un día habías hecho series de calentamiento y otro no.
+- Las fechas de otros años salen con el año.
+
+DE LA 17
+- Tickets en PDF: el que te manda el súper por correo se lee entero y sin fallos de foto. En Android puedes
+  mandarlo desde el correo con «Compartir» y elegir Novalift. También valen las recetas en PDF y la foto de
+  una etiqueta. En iPhone, elige el archivo desde la app: Apple no deja que las webs salgan en «Compartir».
+- Aviso para entrenar: eliges los días y la hora y te dice qué rutina toca. Si ya has entrenado, no salta.
+- Aspecto claro, oscuro o el del móvil. En Ajustes, Perfil, aspecto e idioma.
+- En tablet tumbada y en ordenador, la app se ve a dos columnas.
+- Los 240 ejercicios, repasados uno a uno: las barras y los discos ya no se cortan por los bordes.
+- Progreso se abre bastante más rápido.
+- Con la app en inglés, guía corta en inglés. Y se han traducido textos que se habían escapado.
+- Al dejar pulsado el icono (Android): entrenar, comida, escanear y ticket.
+Arreglado en la 17
+- La tarjeta de pasos salía dos veces en Nutrición (venía de la 15).
+- En inglés, en «Músculos trabajados» un nombre largo pisaba el número.
+
+DE LA 16
+- Retos entre amigos: entrenos, minutos o pasos hasta una fecha. También puedes comparar tus marcas con las
+  de un amigo y ver lo último que han entrenado.
+- Tu 2026 en Novalift: tu año en unas cuantas pantallas y con una imagen para compartir. Está en Entreno
+  hasta el 15 de enero y siempre en Progreso, Historial.
+- Tus metas: un peso en un ejercicio o tu peso corporal, con lo que llevas y una fecha aproximada.
+- Precios: al pasar un ticket se guardan los precios. Verás qué proteína te sale más barata, lo que cuesta
+  cada ración de las recetas y tu gasto del mes.
+- Español o inglés: en Ajustes, Perfil, aspecto e idioma. Incluye ejercicios, alimentos y recetas.
+- El sonido del descanso: seis sonidos, con tono, volumen y repeticiones. En Ajustes, Entreno.
+- Los avisos de creatina, agua y proteína reintentan solos si Google no responde, para que GitHub no te
+  mande un correo por un fallo pasajero.
+Arreglado en la 16
+- En los tickets de Carrefour, algunos productos salían con el doble de unidades.
+- Las recetas tuyas con platos ya hechos podían salir como «sin gluten», «vegana» o «sin lácteos» sin que
+  la app lo supiera. Ahora solo lo dice si conoce todos los ingredientes.
+- Al cambiar un plato del menú de hoy que venía del semanal, se añadían comidas que no habías pedido y el
+  cambio no se guardaba en la semana.
+- La lista de la compra de la semana ya no incluye lo que hoy ya has comido.
+
+DE LA 15
+Amigos (el icono de las dos personas, arriba a la derecha)
+- Tu perfil: nombre, avatar y nombre de usuario. Es opcional y necesita cuenta.
+- Se añaden buscando su nombre de usuario, con un enlace o con un QR. La otra persona tiene que aceptar.
+- En el perfil de un amigo ves los días que entrena, sus últimos entrenos, su racha, sus récords, su rango
+  y sus rutinas, que puedes copiar a las tuyas.
+- Recap de la semana y del mes entre todos, con una imagen para compartir.
+- Nunca se comparten el peso, las medidas, las fotos, el correo ni lo que comes. Cada uno elige si enseña
+  sus récords, su rango y sus rutinas, y puede quitar o bloquear a quien quiera.
+- El aviso de privacidad de la app está actualizado.
+Más ordenada
+- Nutrición tiene tres partes: Hoy, Cocina y Evolución.
+- Progreso tiene cuatro: Resumen, Fuerza, Cuerpo e Historial.
+- Ajustes es un menú corto, y cada parte se abre aparte.
+- En Entreno, las rutinas ocupan menos y el cronómetro está el primero en Herramientas.
+Arreglado
+- Si dejabas la app abierta y pasaba la medianoche, «Hoy» seguía siendo el día anterior y la comida se
+  apuntaba en ese día.
+- Repetir tres series iguales de un récord contaba como tres récords. Ahora cuenta uno.
+- Si corregías un número mal escrito, el récord falso se quedaba. Ahora se quita.
+- «Borrar todo» en un móvil podía volver a aparecer desde otro si tenías muchos datos.
+- En Fotos de progreso, los botones «De frente», «De lado» y «De espalda» salían enormes.
+Más rápida
+- Al abrirla con tu cuenta solo descarga lo que ha cambiado, no todo tu historial. Gasta muchas menos
+  lecturas de Firebase, que son limitadas en el plan gratuito.
+- Progreso se abre bastante antes si tienes muchos entrenos.
+La guía en PDF está actualizada (35 páginas).
 Si vienes de una versión anterior, este zip ya lo incluye todo. No hace falta subir las otras antes.
 
 ARCHIVOS
-- Los 22 archivos de siempre y uno nuevo: platos.bin (las imágenes de los platos).
+- 28 archivos. Son nuevos en.js (los textos en inglés), guia-en.pdf (guía corta en inglés) y
+  lector-pdf.js y lector-pdf-hilo.js (para leer los tickets en PDF), y vista.jpg (la imagen que sale al mandar
+  el enlace).
+- La carpeta «avisos» trae solo enviar.mjs, el programa que manda los avisos desde GitHub.
 - Licencias en LICENCIAS.txt.
+
+ACTIVAR LOS AMIGOS Y LOS RETOS EN FIREBASE (una sola vez)
+1. Entra en https://console.firebase.google.com y abre el proyecto diary-nova-gym.
+2. En el menú, abre Firestore Database y la pestaña Reglas.
+3. Busca la línea que empieza por «match /databases/» y termina en «/documents {». Ponte al final de esa
+   línea, pulsa Intro y pega debajo todo el bloque de abajo. No borres nada de lo que ya hay.
+4. Pulsa Publicar. Si sale algún error en rojo, no publiques y mándale una captura a Claude.
+Con estas reglas cada uno escribe solo lo suyo, y un perfil solo lo leen su dueño y los amigos que ha
+aceptado. Las reglas de tus entrenos y comidas no cambian.
+
+    // ===== Novalift: perfiles, amigos y retos (inicio) =====
+    function yo() { return request.auth.uid; }
+    function dentro() { return request.auth != null; }
+    function par(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function aceptada(k) { return exists(/databases/$(database)/documents/amigos/$(k)) && get(/databases/$(database)/documents/amigos/$(k)).data.ok == true; }
+    function esAmigo(uid) { return aceptada(par(yo(), uid)); }
+    function corto(t, n) { return t is string && t.size() > 0 && t.size() <= n; }
+
+    // nombre de usuario: quién es cada uno (solo nombre y avatar)
+    match /nombres/{u} {
+      function vale(d) { return d.keys().hasOnly(['uid', 'n', 'v', 'b']) && d.uid == yo() && corto(d.n, 30) && corto(d.v, 16) && d.b is bool; }
+      allow get: if dentro();
+      allow list: if dentro() && resource.data.b == true && request.query.limit <= 10;
+      allow create: if dentro() && u.matches('^[a-z0-9._]{3,20}$') && vale(request.resource.data);
+      allow update: if dentro() && resource.data.uid == yo() && vale(request.resource.data);
+      allow delete: if dentro() && resource.data.uid == yo();
+    }
+
+    // amistades: solo las ven los dos, y las acepta quien recibe la solicitud
+    match /amigos/{id} {
+      function mia() { return yo() in resource.data.m; }
+      function libre() { return resource.data.get('x', '') == '' || resource.data.get('x', '') == yo(); }
+      allow read: if dentro() && mia();
+      allow create: if dentro() && request.resource.data.keys().hasOnly(['m', 'de', 'ok', 't', 'i']) && request.resource.data.m.size() == 2 && request.resource.data.m[0] < request.resource.data.m[1]
+        && id == request.resource.data.m[0] + '_' + request.resource.data.m[1] && yo() in request.resource.data.m && request.resource.data.de == yo() && request.resource.data.ok == false && request.resource.data.i.size() <= 2;
+      allow update: if dentro() && mia() && libre() && (
+        (resource.data.de != yo() && request.resource.data.ok == true && request.resource.data.i.size() <= 2 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 't', 'i', 'x']) && request.resource.data.get('x', '') == '')
+        || (request.resource.data.ok == false && request.resource.data.get('x', '') == yo() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 't', 'x'])));
+      allow delete: if dentro() && mia() && libre();
+    }
+
+    // perfil: lo escribe su dueño y lo leen solo sus amigos
+    match /perfiles/{uid} {
+      allow get: if dentro() && (uid == yo() || esAmigo(uid));
+      allow create, update: if dentro() && uid == yo() && request.resource.data.keys().hasOnly(['u', 'n', 'v', 'j', 'r', 'at']) && corto(request.resource.data.n, 30) && request.resource.data.j.size() < 60000 && request.resource.data.r.size() < 60000;
+      allow delete: if dentro() && uid == yo();
+      match /animos/{de} {
+        allow read: if dentro() && uid == yo();
+        allow create, update: if dentro() && de == yo() && esAmigo(uid) && request.resource.data.keys().hasOnly(['t', 'n', 'v']) && corto(request.resource.data.n, 30) && corto(request.resource.data.v, 16) && request.resource.data.t is number;
+        allow delete: if dentro() && (uid == yo() || de == yo());
+      }
+    }
+
+    // retos: los ve y sube su avance solo quien está en la lista
+    match /retos/{id} {
+      function estoy() { return yo() in resource.data.m; }
+      allow read: if dentro() && estoy();
+      allow create: if dentro() && request.resource.data.keys().hasOnly(['de', 'm', 't', 'q', 'ini', 'fin', 'n', 'at', 'i']) && request.resource.data.de == yo() && yo() in request.resource.data.m && request.resource.data.m.size() >= 2 && request.resource.data.m.size() <= 10
+        && request.resource.data.t.matches('^(e|min|st)$') && request.resource.data.q is number && request.resource.data.n is string && request.resource.data.n.size() <= 40 && request.resource.data.ini.size() == 10 && request.resource.data.fin.size() == 10 && request.resource.data.i.size() <= 10;
+      allow update: if dentro() && estoy() && resource.data.de != yo() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m']) && !(yo() in request.resource.data.m) && request.resource.data.m.size() == resource.data.m.size() - 1 && resource.data.m.hasAll(request.resource.data.m);
+      allow delete: if dentro() && resource.data.de == yo();
+      match /av/{uid} {
+        function gente(k) { return get(/databases/$(database)/documents/retos/$(k)).data.m; }
+        allow read: if dentro() && yo() in gente(id);
+        allow create, update: if dentro() && uid == yo() && yo() in gente(id) && request.resource.data.keys().hasOnly(['x', 't', 'n', 'v']) && request.resource.data.x is number && request.resource.data.t is number && corto(request.resource.data.n, 30) && corto(request.resource.data.v, 16);
+        allow delete: if dentro() && uid == yo();
+      }
+    }
+    // ===== Novalift: perfiles, amigos y retos (fin) =====

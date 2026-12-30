@@ -29,17 +29,6 @@
   ],
   "shortcuts": [
     {
-      "name": "Escanear un producto",
-      "short_name": "Escanear",
-      "url": "./#escanear",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
       "name": "Empezar a entrenar",
       "short_name": "Entrenar",
       "url": "./#entrenar",
@@ -54,6 +43,28 @@
       "name": "Apuntar una comida",
       "short_name": "Comida",
       "url": "./#comida",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Escanear un producto",
+      "short_name": "Escanear",
+      "url": "./#escanear",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Pasar un ticket de la compra",
+      "short_name": "Ticket",
+      "url": "./#ticket",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -96,7 +107,9 @@
         {
           "name": "fotos",
           "accept": [
-            "image/*"
+            "image/*",
+            "application/pdf",
+            ".pdf"
           ]
         }
       ]

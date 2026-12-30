@@ -1,12 +1,13 @@
 /* Novalift: funciona sin conexión. Cambia VERSION al subir una versión nueva. */
-const VERSION = 'novalift-14';
+const VERSION = 'novalift-21-1';
+/* en.js (textos en inglés) no está aquí: solo lo descarga quien elige ese idioma, y desde entonces se guarda con cada versión */
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'm3d.js', 'm3d.bin', 'mini.webp', 'recetas.js', 'lector-texto.js', 'LICENCIAS.txt', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png', 'icons/badge-96.png'];
 /* lector de etiquetas y de códigos (archivos lector*, menos lector-texto.js, que va con cada versión): se guarda la primera vez que se usa y no se vuelve a descargar.
    Si cambias alguno de esos archivos, sube también el número de LECTOR. */
 const LECTOR = 'novalift-lector-1';
 /* imágenes de los platos: van todas en platos.bin?número. Se baja la primera vez que hace falta y solo se repite si cambian las imágenes */
 const PLATOS = 'novalift-platos';
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.match('en.js').catch(() => null).then(en => caches.open(VERSION).then(c => c.addAll([...SHELL, ...(en ? ['en.js'] : [])].map(u => new Request(u, {cache: 'reload'}))))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== LECTOR && k !== PLATOS && k !== COMP).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 /* «Compartir → Novalift» en Android: la captura o el texto se guardan un momento en el móvil y la app los recoge */
 const COMP = 'novalift-compartido';
@@ -36,8 +37,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   /* la guía (PDF) pesa: se descarga la primera vez que se abre y queda guardada hasta la próxima versión */
-  if (own && url.pathname.endsWith('/guia.pdf')) {
-    e.respondWith(caches.open(VERSION).then(async c => (await c.match('guia.pdf')) || fetch('guia.pdf', {cache: 'no-cache'}).then(r => { if (r && r.status === 200) c.put('guia.pdf', r.clone()); return r; })));
+  const gu = own && /\/(guia(?:-en)?\.pdf)$/.exec(url.pathname); if (gu) {
+    e.respondWith(caches.open(VERSION).then(async c => (await c.match(gu[1])) || fetch(gu[1], {cache: 'no-cache'}).then(r => { if (r && r.status === 200) c.put(gu[1], r.clone()); return r; })));
     return;
   }
   e.respondWith(caches.open(VERSION).then(async c => {
