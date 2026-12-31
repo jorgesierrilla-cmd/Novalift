@@ -6,7 +6,7 @@
    Valores aproximados y orientativos, puestos a mano tomando como guía tablas públicas (BEDCA, USDA) y etiquetas típicas en España. */
 window.GYMDATA = {
 groups: [['pecho','Pecho'],['espalda','Espalda'],['hombro','Hombro'],['biceps','Bíceps'],['triceps','Tríceps'],['cuad','Cuádriceps'],['isq','Isquios y glúteo'],['gemelo','Gemelo'],['core','Abdomen'],['cardio','Cardio']],
-eq: {maq:'Máquina', pol:'Polea', bar:'Barra', man:'Mancuernas', mp:'Multipower', pc:'Peso corporal', car:'Cardio', sue:'Suelo', bfi:'Barra fija', par:'Paralelas'},
+eq: {maq:'Máquina', pol:'Polea', bar:'Barra', man:'Mancuernas', mp:'Multipower', pc:'Peso corporal', car:'Cardio', sue:'Suelo', bfi:'Barra fija', par:'Paralelas', gom:'Goma', moc:'Mochila'},
 /* Ejercicios: [id, nombre, grupo, equipo, tipo, salto kg, músculos principales, secundarios, palabras de búsqueda, dónde: g gimnasio, c calistenia, s habilidad]
    Músculos: pec delt deltp bic tri fore abs obl trap lat mid lumb glu quad ham add calf */
 ex: [
@@ -255,7 +255,24 @@ ex: [
 ['fla','Flexión lateral en banco de lumbares','core','pc','bw',2.5,'obl','lumb','side bend hiperextension lateral oblicuos banco romano'],
 ['cde','Crunch en banco declinado','core','pc','bw',2.5,'abs','obl','decline crunch abdominal banco inclinado'],
 ['stp','Step (escalones de pedales)','cardio','car','c',0,'quad glu','calf ham','stepper step escalador pedales']
-/* fin v11 */
+/* fin v11 */,
+/* v23: casa y viaje */
+['pds','Press en el suelo con mancuernas','pecho','man','w',2,'pec tri','delt','press suelo floor press sin banco casa'],
+['rmi','Remo inclinado con mancuernas','espalda','man','w',2,'mid lat','deltp bic lumb','remo dos manos de pie bent over row sin banco casa'],
+['pgd','Puente de glúteo con mancuerna','isq','man','w',2,'glu','ham abs','glute bridge hip thrust suelo casa'],
+['gpp','Press de pecho con goma','pecho','gom','w',5,'pec','delt tri','goma banda elastica resistance band chest press casa viaje','gc'],
+['grs','Remo sentado con goma','espalda','gom','w',5,'mid lat','bic deltp','goma banda elastica resistance band seated row casa viaje','gc'],
+['gab','Aperturas con goma','hombro','gom','w',5,'deltp mid','trap','goma banda elastica pull apart pullapart separaciones deltoides posterior casa viaje','gc'],
+['gph','Press de hombro con goma','hombro','gom','w',5,'delt','tri','goma banda elastica resistance band shoulder overhead press militar casa viaje','gc'],
+['gla','Elevaciones laterales con goma','hombro','gom','w',5,'delt','trap','goma banda elastica resistance band lateral raise casa viaje','gc'],
+['gcu','Curl con goma','biceps','gom','w',5,'bic','fore','goma banda elastica resistance band biceps curl casa viaje','gc'],
+['gtr','Extensión de tríceps con goma','triceps','gom','w',5,'tri','','goma banda elastica resistance band overhead triceps por encima de la cabeza casa viaje','gc'],
+['gsq','Sentadilla con goma','cuad','gom','w',5,'quad glu','ham add','goma banda elastica resistance band squat casa viaje','gc'],
+['gpm','Peso muerto rumano con goma','isq','gom','w',5,'ham glu','lumb','goma banda elastica resistance band romanian deadlift rdl casa viaje','gc'],
+['rmc','Remo con mochila','espalda','moc','w',1,'mid lat','bic deltp lumb','mochila cargada botellas libros backpack row casa viaje sin material','gc'],
+['cmc','Curl con mochila','biceps','moc','w',1,'bic','fore','mochila cargada botellas libros backpack curl casa viaje sin material','gc'],
+['smc','Sentadilla con mochila','cuad','moc','w',1,'quad glu','add abs','mochila cargada botellas libros backpack squat goblet casa viaje sin material','gc']
+/* fin v23 */
 ],
 /* Rutinas de partida (las de Jorge): [ejercicio, series, reps, descanso s]; plan 1 = entra en la rotación semanal */
 starters: [
@@ -277,6 +294,21 @@ oldStarters: [
 ],
 /* Consejos de técnica: pasos separados por | */
 tips: {
+pds: 'Túmbate en el suelo con las rodillas dobladas y las mancuernas encima del pecho.|Baja hasta que los brazos toquen el suelo con suavidad y para un segundo.|Empuja hacia arriba sin chocarlas.',
+rmi: 'De pie, con las rodillas algo dobladas y la espalda recta, inclina el tronco.|Tira de las mancuernas hacia la cadera, con los codos cerca del cuerpo.|Baja despacio hasta estirar los brazos.',
+pgd: 'Tumbado, con las rodillas dobladas y la mancuerna apoyada en la cadera; pon una toalla debajo si molesta.|Sube la cadera apretando el glúteo hasta quedar recto de rodillas a hombros.|Aguanta un segundo y baja despacio.',
+gpp: 'Pasa la goma por detrás de la espalda, a la altura del pecho, y coge un extremo con cada mano.|Un pie delante del otro y el abdomen firme: empuja hacia delante hasta estirar los brazos.|Vuelve frenando la goma, sin que te lleve las manos.',
+grs: 'Siéntate en el suelo con las piernas estiradas y pasa la goma por la mitad de los pies.|Tira hacia el ombligo, con los codos pegados, y junta los omóplatos.|Estira los brazos despacio, con la espalda recta.',
+gab: 'Coge la goma con los brazos estirados al frente, a la altura de los hombros.|Ábrela hacia los lados hasta que casi toque el pecho, juntando los omóplatos.|Vuelve despacio, sin perder la tensión.',
+gph: 'Pisa la goma con los dos pies y lleva las manos a la altura de los hombros.|Empuja hacia arriba con el abdomen apretado, hasta estirar los brazos.|Baja frenando hasta los hombros.',
+gla: 'Pisa la goma y coge un extremo con cada mano, con los brazos a los lados.|Sube los brazos hacia fuera hasta la altura de los hombros.|Baja despacio: abajo también tiene que haber algo de tensión.',
+gcu: 'Pisa la goma con los dos pies y coge los extremos con las palmas hacia delante.|Sube sin separar los codos del cuerpo.|Baja despacio hasta estirar los brazos.',
+gtr: 'Pisa la goma con el pie de atrás y sube las manos por detrás de la cabeza.|Estira los brazos hacia el techo sin mover los codos.|Baja despacio hasta notar el estiramiento.',
+gsq: 'Pisa la goma con los pies a la anchura de los hombros y lleva las manos a los hombros.|Baja echando la cadera hacia atrás, con el pecho alto.|Sube empujando el suelo: arriba es donde más cuesta.',
+gpm: 'Pisa la goma con los dos pies y coge los extremos cerca de las espinillas.|Lleva la cadera hacia atrás con la espalda recta y las rodillas algo dobladas.|Sube apretando el glúteo hasta quedar de pie.',
+rmc: 'Llena la mochila con libros o botellas de agua (1 litro es 1 kilo) y ciérrala bien.|Inclina el tronco con la espalda recta y cógela por los lados.|Tira hacia el ombligo juntando los omóplatos y baja despacio.',
+cmc: 'Coge la mochila cargada por el asa de arriba con las dos manos.|Sube hasta el pecho sin mover los codos.|Baja despacio hasta estirar los brazos.',
+smc: 'Abraza la mochila cargada contra el pecho.|Baja con el pecho alto hasta que los muslos queden paralelos al suelo.|Sube empujando con todo el pie.',
 ptm: 'Túmbate con los agarres a la altura de la mitad del pecho.|Junta los omóplatos y apoya bien los pies.|Baja hasta notar el estiramiento y empuja sin bloquear los codos de golpe.',
 pcd: 'Codos a la altura del pecho y antebrazos bien pegados a las almohadillas.|Empuja con los codos, no con las manos, hasta juntar las almohadillas.|Abre despacio y para cuando notes el estiramiento.',
 rtp: 'Pecho pegado al apoyo y pies firmes en la plataforma.|Lleva los codos hacia atrás y junta los omóplatos arriba.|Baja estirando los brazos del todo, sin soltar el pecho.',

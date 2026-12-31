@@ -140,7 +140,7 @@ function fixS(x){
   x = (x && typeof x === 'object') ? x : {};
   for (const k in d) if (x[k] === undefined || (x[k] === null && k !== 'rout')) x[k] = d[k];
   for (const k of ['set', 'prof', 'goal', 'del']) x[k] = {...d[k], ...(x[k] || {})};
-  for (const k of ['cex', 'hid', 'bw', 'foods', 'recent', 'mrec', 'fav', 'shop', 'med', 'desp', 'act', 'dso', 'tks']) if (!Array.isArray(x[k])) x[k] = [];
+  for (const k of ['cex', 'hid', 'bw', 'foods', 'recent', 'mrec', 'fav', 'shop', 'med', 'desp', 'act', 'dso', 'tks', 'sit']) if (!Array.isArray(x[k])) x[k] = [];
   for (const k in d.del) if (!Array.isArray(x.del[k])) x.del[k] = [];
   if (x.rout !== null && !Array.isArray(x.rout)) x.rout = null;
   for (const k of ['dsi', 'tkm']) if (!x[k] || typeof x[k] !== 'object' || Array.isArray(x[k])) x[k] = {};
@@ -354,6 +354,7 @@ const TR = (() => {
     /* lista de nombres conocidos */ if (/, /.test(t)) { const O = t.split(', ').map(x => { let v = D0.get(x); if (v === undefined && (v = L.get(x.toLowerCase())) !== undefined) v = x[0] === x[0].toLowerCase() ? min(v) : v; return v; }); if (O.every(x => x !== undefined)) return O.join(', '); }
     /* varias frases seguidas: se intenta frase a frase (algunas se tradujeron juntas) */
     let FR = null; if (/[.!?…] /.test(t)) { const S1 = frases(t); for (let i = 0; i < S1.length; i++) for (let j = S1.length; j > i + 1; j--) { const u = S1.slice(i, j).join(' '); if (D0.has(u)) { S1.splice(i, j - i, u); break; } } const O = S1.map(x => sub(x, n + 1)); if (O.length > 1) { if (O.every(x => x !== null)) return O.join(' '); FR = [S1, O]; } }
+    /* «Tú y Ana», «Tú, Ana y Luis»: nombres de personas, se dejan */ if ((m = t.match(/^Tú((?:, [^,.]{1,30}){0,8}) (?:y|and) ([^,.]{1,30})$/))) return `You${m[1]} and ${m[2]}`;
     for (const p of P) { if (!t.includes(p.l)) continue; if (!p.re) p.re = new RegExp('^' + p.f.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]*?)') + '$'); m = t.match(p.re); if (!m) continue; const C = m.slice(1), Q = C.map(x => sub(x, n + 1)); if (p.n < 6 && C.some((x, i) => Q[i] === null && x.trim() && !NUM.test(x.replace(/\b(kg|g|lb|km|min|s|h|reps?|ml|l|cm|kcal|rir|rpe)\b/gi, '')))) continue; return p.en.replace(/\{(\d)\}/g, (_, i) => Q[i - 1] === null ? C[i - 1] : Q[i - 1]); }
     if ((m = t.match(/^([+\-−≈~±×x]?\s?[\d¼½¾][\d.,:/×+\-–−¼½¾]*)( ?)(.+)$/)) && !/^\d+ de /.test(t) && (r = bus(m[3], n + 1)) != null) return m[1] + m[2] + r;
     if (FR && FR[1].filter(x => x !== null).length * 2 >= FR[1].length) return FR[1].map((x, i) => x === null ? FR[0][i] : x).join(' ');
@@ -469,11 +470,11 @@ function fmtSet(s, t){
   const rr = Number.isFinite(r) ? n0(r) : '?';
   if (t === 'bw') { const rx = num(s.rx); return (kg > 0 ? `+${n1(kg)} × ${rr}` : `× ${rr}`) + (rx > 0 ? ` (+${n0(rx)})` : ''); }
   if (t === 'as') return kg > 0 ? `−${n1(kg)} × ${rr}` : `× ${rr}`;
-  return Number.isFinite(kg) ? `${n1(kg)} × ${rr}` : `× ${rr}`;
+  return kg > 0 ? `${n1(kg)} × ${rr}` : `× ${rr}`;
 }
 function setsLine(sets, t){
   const work = sets.filter(s => s.t !== 'w'); if (!work.length) return '';
-  if (t === 'w') { const kgs = [...new Set(work.map(s => +s.kg || 0))]; if (kgs.length === 1) return `${n1(kgs[0])} kg × ${work.map(s => n0(+s.r || 0)).join(', ')}`; }
+  if (t === 'w') { const kgs = [...new Set(work.map(s => +s.kg || 0))]; if (kgs.length === 1) return `${kgs[0] > 0 ? `${n1(kgs[0])} kg ` : ''}× ${work.map(s => n0(+s.r || 0)).join(', ')}`; }
   return work.map(s => fmtSet(s, t)).join(', ');
 }
 const parseRange = s => { const m = String(s || '').match(/(\d+)\s*[-–a]\s*(\d+)/); if (m) return [+m[1], +m[2]]; const k = String(s || '').match(/^\s*(\d+)\s*$/); return k ? [+k[1], +k[1]] : null; };
@@ -916,7 +917,7 @@ const minCar = e => { const m = String(e.reps || '').match(/\d+/g); return m ? +
 function segEx(L){ let s = 0; for (let i = 0; i < L.length; i++) { const a = L[i], n = +a.sets || 0, b = a.sn ? L[i + 1] : null, r = +a.rest || 90; if (exType(a.id) === 'c') s += Math.max(1, n) * minCar(a) * 60; else if (b && exType(b.id) !== 'c') { s += Math.max(n, +b.sets || 0) * (105 + Math.max(r, +b.rest || 90)); i++; } else s += n * (45 + r); } return s; }
 const estMin = r => Math.max(5, Math.round(segEx(r.ex || []) / 300) * 5);
 /* «3 × 8-12», «3 × 30-45 s», «20 min» o «3 series al fallo» */
-const serTx = e => { const t = exType(e.id), r = String(e.reps || '').trim(); return /^fallo$/i.test(r) ? `${e.sets} series al fallo` : t === 'c' ? `${+e.sets > 1 ? e.sets + ' × ' : ''}${r ? esc(r) + ' min' : 'los minutos que quieras'}` : `${e.sets} × ${esc(r || '—')}${t === 't' ? ' s' : ''}`; };
+const serTx = e => { const t = exType(e.id), r = String(e.reps || '').trim(); return /^fallo$/i.test(r) ? `${e.sets} series al fallo` : t === 'c' ? `${+e.sets > 1 ? e.sets + ' × ' : ''}${r ? esc(r) + ' min' : 'los minutos que quieras'}` : `${e.sets} × ${esc(r || '—')}${t === 't' ? ' s' : ''}${e.kg > 0 && t === 'w' ? ` · ${meKgTx(e)}` : ''}`; };
 function migrate(){
   if ((S.v || 1) >= 2) return false;
   if (S.rout !== null) {
@@ -995,7 +996,7 @@ function wCard(w){
 }
 function vEntreno(){
   const wk = weekInfo(), Rt = routinesV(), last = wlist()[0], nx = nextRoutine();
-  let h = searchBar() + heroCard() + anioCard() + repCard();
+  let h = searchBar() + heroCard() + meCard() + anioCard() + repCard();
   h += `<section class="card" id="semana"><div class="cardh"><h2 class="sl">Esta semana</h2><span class="muted small">${wk.count ? `${plural(wk.count, 'entreno')} · ${wkVolTxt(wk)}` : 'Aún sin entrenos'}</span></div><div class="days">${wk.days.map(d => `<button class="day${d.has ? ' on' : d.act ? ' act' : ''}${d.today ? ' today' : ''}" data-a="diaEnt" data-d="${d.k}"${d.fut ? ' disabled' : ''} aria-label="${d.has ? 'Ver el entreno del' : 'Apuntar un entreno del'} ${d.n}"><span class="dl">${d.l}</span><span class="dot">${d.has ? ic('check') : d.act ? ic(d.act) : ''}</span><span class="dn">${d.n}</span></button>`).join('')}</div>${wk.streak > 1 ? `<p class="note" style="margin-top:8px">Llevas ${wk.streak} semanas seguidas entrenando.</p>` : ''}${typeof actSemana === 'function' ? actSemana() : ''}</section>`;
   if (typeof amTira === 'function') h += amTira();
   h += sl('Rutinas', `<span class="slb"><button class="btn sec sm" data-a="progs">${ic('prog')} Programas</button><button class="btn sec sm" data-a="rNew">${ic('plus')} Nueva</button></span>`, 'rutinas');
@@ -1009,14 +1010,14 @@ function vEntreno(){
 
 const MQ = {q: '', g: 'all', hid: false, eq: ''};
 /* orden de las listas: primero lo que usas y luego lo más habitual en un gimnasio */
-const POP = ('pb pbm pim pbi ppm pan pic pec cpo fon pdm pmp apm ptm pcd cpj pip pdb aim pov fas ppo kfl kfi kfr kfp kfa kfx kf1 jal jap jae trv dom rsp rma rbd rba rmu rtp rud pmu jad jmu ral rtb rmp pul pum jas jup doa rpu rsb hip elu fwk sup kds kdn kdg kdx kde kap kas kbh kmu klt klf ' +
-  'pmi phm phq phd elm elp elq dpo fpu elk vik arn paj pjp elf pmm enc enb emq rme rpm efp lmp roe kfk khp kpi kpl kpn ktp cba cbz cma cmt cms cpr cpl cmi cby ccu cmb cco cpz csp cin cpa cmu kbc tcu tba tov pfr tex tka tfm tmc teu pce pfm tun pnm ptr kft kfe ' +
-  'sen pre ext hac bul smp bel vsq bmp zan gob prh pen prv sfr zin zmp sub pr1 ssu isw thr ksq ksj kzb kbu kps sis htb pmr rmd pdt cft cfs cfp cfr htm htp hpi abd adu pgl gmq mhe mha pmd pms pm1 gmb kbs ptp abp kpg pgu psr hre ghd kns gpi gse grt gpr gmp gbu gma tib kgp ' +
+const POP = ('pb pbm pim pbi ppm pan pic pec cpo fon pdm pmp apm ptm pcd cpj pip pdb aim pov fas ppo pds gpp kfl kfi kfr kfp kfa kfx kf1 jal jap jae trv dom rsp rma rbd rba rmu rtp rud pmu jad jmu ral rtb rmp pul pum jas jup doa rpu rsb rmi grs rmc hip elu fwk sup kds kdn kdg kdx kde kap kas kbh kmu klt klf ' +
+  'pmi phm phq phd elm elp elq dpo fpu elk vik arn paj pjp elf pmm enc enb emq rme rpm efp lmp roe gph gla gab kfk khp kpi kpl kpn ktp cba cbz cma cmt cms cpr cpl cmi cby ccu cmb cco cpz csp cin cpa cmu gcu cmc kbc tcu tba tov pfr tex tka tfm tmc teu pce pfm tun pnm ptr gtr kft kfe ' +
+  'sen pre ext hac bul smp bel vsq bmp zan gob prh pen prv sfr zin zmp sub pr1 ssu isw thr gsq smc ksq ksj kzb kbu kps sis htb pmr rmd pdt cft cfs cfp cfr htm htp hpi abd adu pgl gmq mhe mha pmd pms pm1 gmb kbs ptp abp pgd gpm kpg pgu psr hre ghd kns gpi gse grt gpr gmp gbu gma tib kgp ' +
   'pla crm tab elc crp rab cde cri cbi elt gir rpo rtz fla pal erp bdg krt kcr kpc kmt khh kls kdf cci cam eli bic ccl bre ccv rem esc stp abk ski jjk kco kcz kbp').split(' ');
 const popIx = id => { const i = POP.indexOf(id); return i < 0 ? 900 : i; };
 const enUso = () => { const u = new Set(); for (const r of routines()) for (const e of r.ex) u.add(e.id); for (const w of wlist().slice(0, 40)) for (const e of w.ex) u.add(e.id); return u; };
-const EQF = [['', 'Todo'], ['maq', 'Máquinas'], ['man', 'Mancuernas'], ['bar', 'Barra'], ['pol', 'Poleas'], ['pc', 'Sin material']];
-const eqDe = e => ({maq: 'maq', mp: 'maq', pol: 'pol', bar: 'bar', man: 'man', pc: 'pc', sue: 'pc', bfi: 'pc', par: 'pc'})[e.eq] || '';
+const EQF = [['', 'Todo'], ['maq', 'Máquinas'], ['man', 'Mancuernas'], ['bar', 'Barra'], ['pol', 'Poleas'], ['gom', 'Goma'], ['pc', 'Sin material']];
+const eqDe = e => ({maq: 'maq', mp: 'maq', pol: 'pol', bar: 'bar', man: 'man', pc: 'pc', sue: 'pc', bfi: 'pc', par: 'pc', gom: 'gom', moc: 'pc'})[e.eq] || '';
 function gtile(g, l){
   const n = allEx().filter(e => !S.hid.includes(e.id) && (g === 'all' || (g === 'hab' ? e.sk : e.g === g))).length;
   if (!n && g !== 'all' && g !== MQ.g) return '';
@@ -1147,7 +1148,7 @@ function nuHoy(){
   }
   h += nuIdea(d, t);
   const cr = day.cr, wa = day.wa || 0, wg = S.set.water || 2500, stk = creaStreak();
-  h += `<div class="two" id="crea"><section class="card"><div class="cardh"><h2 class="sl">Creatina</h2><span class="muted small">${n1(S.set.crea)} g</span></div><button class="tog${cr ? ' on' : ''}" data-a="crTog" aria-pressed="${!!cr}">${cr ? `${ic('check')} Tomada ${hhmm(cr.t)}` : 'Marcar tomada'}</button><div class="dots14" title="Últimos 14 días">${creaDots(d)}</div><p class="note">${stk > 1 ? `Racha: ${stk} días seguidos` : stk === 1 ? 'Racha: 1 día' : 'Tómala cada día, también los de descanso.'}</p></section>`;
+  h += `<div class="two" id="crea"><section class="card"><div class="cardh"><h2 class="sl">Creatina</h2><span class="muted small">${n1(S.set.crea)} g</span></div><button class="tog${cr ? ' on' : ''}" data-a="crTog" aria-pressed="${!!cr}">${cr ? `${ic('check')} Tomada ${d === today ? hhmm(cr.t) : ''}` : 'Marcar tomada'}</button><button class="crdb" data-a="crDias" aria-label="Creatina de otros días"><span class="dots14">${creaDots(d)}</span><span>Otros días ${ic('right')}</span></button><p class="note">${d === today && !(D[addD(d, -1)] || {}).cr && creaUsa() ? `<button class="link" data-a="crAyer">Ayer sí me la tomé</button>` : stk > 1 ? `Racha: ${stk} días seguidos` : stk === 1 ? 'Racha: 1 día' : 'Tómala cada día, también los de descanso.'}</p></section>`;
   h += `<section class="card"><div class="cardh"><h2 class="sl">Agua</h2></div><div class="wbig">${n2(wa / 1000)} <small>de ${n1(wg / 1000)} L</small></div><div class="bar"><i style="width:${Math.min(100, wa / wg * 100).toFixed(1)}%;background:#4c8dff"></i></div><div class="wbtns"><button class="btn sec" data-a="waAdd" data-v="-250" aria-label="Quitar 250 ml">−</button><button class="btn sec" data-a="waAdd" data-v="250">+250</button><button class="btn sec" data-a="waAdd" data-v="500">+500</button></div></section></div>`;
   return h + stepsCard(d);
 }
@@ -1205,6 +1206,8 @@ function newEx(id, nsets, reps, rest){
 }
 const conSn = (e, n) => { if (e.sn) n.sn = 1; return n; };
 /* al repetir un entreno, las bajadas de peso vuelven a su sitio */
+/* material limitado: se pone el peso que hay (fx) y el consejo no se sale de los que tienes (ks) */
+const conKg = (e, n) => { if (!(e.kg > 0)) return n; n.fx = e.kg; if (e.ks) n.ks = e.ks; for (const s of n.sets) s.kg = ins(e.kg); return n; };
 const conBaj = (e, n) => { let k = 0; for (const s of e.sets) { if (s.t === 'w') continue; if (s.t === 'd') n.sets.splice(k, 0, {t: 'd', done: false}); k++; } return n; };
 function wStart(rid, from, hoy, mol){
   if (LIVE.w) { openWk(); return; }
@@ -1212,10 +1215,10 @@ function wStart(rid, from, hoy, mol){
   if (from) w = {id: uid(), n: from.n, start: Date.now(), rid: from.rid || null, ex: from.ex.filter(e => exGet(e.id)).map(e => conSn(e, conBaj(e, newEx(e.id, e.sets.filter(s => s.t !== 'w' && s.t !== 'd').length, e.reps, e.rest))))};
   else {
     const r = rid ? routines().find(x => x.id === rid) : null; if (r && !hoy && suaOn()) hoy = hoyPlan(r, 0, [], '', 1);
-    w = {id: uid(), n: r ? r.n : defName(), start: Date.now(), rid: r ? r.id : null, ex: r ? (hoy ? hoy.L : r.ex).filter(e => exGet(e.id)).map(e => conSn(e, newEx(e.id, e.sets, e.reps, e.rest))) : []};
+    w = {id: uid(), n: r ? r.n : hoy && hoy.n || defName(), start: Date.now(), rid: r ? r.id : null, ex: (hoy ? hoy.L : r ? r.ex : []).filter(e => exGet(e.id)).map(e => conSn(e, conKg(e, newEx(e.id, e.sets, e.reps, e.rest))))};
   }
   if ((hoy && hoy.sua) || (!hoy && suaOn())) w.sua = 1;
-  if (mol && mol.length) HOY_W0 = {id: w.id, no: mol.flatMap(z => (HOY_W[z] || '').split(' '))};
+  if (hoy && hoy.no && hoy.no.length) HOY_W0 = {id: w.id, no: hoy.no}; else if (mol && mol.length) HOY_W0 = {id: w.id, no: mol.flatMap(z => (HOY_W[z] || '').split(' '))};
   ED = {mode: 'live', w, prev: {}};
   LIVE.w = w; touchLive(800); audioOn(); openWk(); wakeOn(); render();
   if (!w.ex.length) pickForWk();
@@ -1264,7 +1267,7 @@ function progHint(e){
   if (!line) return fallo ? '<b>Al fallo:</b> todas las que puedas, con buena técnica' : e.reps && !(t === 'w' && typeof coOn === 'function' && coOn()) ? `Objetivo: ${esc(e.reps)} ${un}` : '';
   let h = `Última vez: ${esc(line)}`; const co = typeof coChip === 'function' && coOn() && ED && ED.mode === 'live';
   const work = prev.filter(s => tipoS(s) === 'n'), rg = parseRange(e.reps);
-  if (t === 'w' && !co) {
+  if (t === 'w' && !co && !e.fx) {
     const kg = Math.max(0, ...work.map(s => +s.kg || 0));
     if (rg && kg > 0 && work.length && work.every(s => (+s.r || 0) >= rg[1])) h += ` · <b>prueba con ${esc(n1(kg + exInc(e.id)))} kg</b>`;
   }
@@ -1374,6 +1377,7 @@ A.setDone = t => {
   if (s.done) { s.done = false; delete s.pr; delete s.rir; if (ED.rq === s) ED.rq = null; }
   else {
     for (const [f] of colsOf(e)) if (f !== 'rx' && (s[f] == null || s[f] === '')) { const v = phVal(e, si, f); if (v !== '') s[f] = v; }
+    if (ty === 'w' && (s.kg == null || s.kg === '') && ['gom', 'moc'].includes((exGet(e.id) || {}).eq)) s.kg = '0'; /* la goma o la mochila, sin kilos si no los sabes */
     if (!validSet(s, ty)) {
       const need = ty === 'w' && !Number.isFinite(num(s.kg)) ? 'kg' : REQ[ty];
       toast({kg: 'Escribe el peso', r: 'Escribe las repeticiones', s: 'Escribe los segundos', min: 'Escribe los minutos'}[need]);
@@ -1808,7 +1812,7 @@ const SECTIONS = [
   {t: 'Series por grupo muscular', k: 'volumen series musculos', ic: 'chart', fn: () => { go('progreso'); jumpTo('mus'); }},
   {t: 'Nutrición de hoy', k: 'comida calorias macros dieta kcal', ic: 'food', fn: () => go('nutricion')},
   {t: 'Buscar alimento', k: 'alimento comida macros saludable', ic: 'search', fn: () => searchSheet({date: NV.date})},
-  {t: 'Creatina', k: 'creatina suplemento tomada', ic: 'check', fn: () => { go('nutricion'); jumpTo('crea'); }},
+  {t: 'Creatina', k: 'creatina suplemento tomada ayer otro dia olvide apuntar', ic: 'check', fn: () => { go('nutricion'); jumpTo('crea'); }},
   {t: 'Agua', k: 'agua hidratacion beber', ic: 'drop', fn: () => { go('nutricion'); jumpTo('crea'); }},
   {t: 'Pasos', k: 'pasos caminar andar meta contador podometro', ic: 'walk', fn: () => { go('nutricion'); jumpTo('pasos'); }},
   {t: 'Metas de pasos', k: 'meta pasos diaria semanal mensual', ic: 'walk', fn: () => stGoalsSheet()},
@@ -1879,6 +1883,7 @@ A.center = () => {
   if (LIVE.w) { openWk(); return; }
   const r = nextRoutine();
   menu('Entrenar', [r ? {l: `Empezar: ${r.n}`, ic: 'play', fn: () => wStart(r.id)} : null, r ? {l: 'Adaptarla: tiempo, material o molestias', ic: 'hoyr', fn: () => hoySheet(r.id)} : null,
+    {l: 'Entreno con lo que tengas', ic: 'casa', fn: () => meSheet()},
     {l: 'Entreno vacío', ic: 'plus', fn: () => wStart()},
     {l: 'Elegir otra rutina', ic: 'list', fn: () => { go('entreno'); jumpTo('rutinas'); }},
     {l: 'Cronómetro de descanso', ic: 'timer', fn: () => timerSheet()},
@@ -2120,6 +2125,15 @@ A.aiMic = (t, ev, o) => {
 
 /* ===== creatina, agua y días ===== */
 A.crTog = () => { const day = ensureDay(NV.date); day.cr = day.cr ? null : {t: NV.date === ds() ? Date.now() : pd(NV.date).setHours(12, 0, 0, 0), g: S.set.crea}; saveD(day); render(); };
+/* la de otros días: un calendario de cinco semanas donde se marca o se quita */
+const crPon = (d, si) => { const day = ensureDay(d); day.cr = si ? {t: d === ds() ? Date.now() : pd(d).setHours(12, 0, 0, 0), g: S.set.crea} : null; saveD(day); };
+const creaUsa = () => Array.from({length: 14}, (_, i) => addD(ds(), -i)).some(x => (D[x] || {}).cr);
+A.crAyer = () => { const y = addD(ds(), -1); crPon(y, 1); render(); toast('Apuntada la creatina de ayer', () => { crPon(y, 0); render(); }); };
+A.crDias = () => openSheet({kind: 'crea', cls: 'narrow', st: {}, onClose: () => { if (VIEW === 'nutricion') render(); }, render: () => {
+  const h = ds(), a = addD(weekStart(h), -28), L = Array.from({length: 35}, (_, i) => addD(a, i)), n = L.filter(x => (D[x] || {}).cr).length, st = creaStreak();
+  return {h: `<div class="shtt"><h2>Creatina</h2><p class="muted small">Toca un día para marcarlo o quitarlo</p></div>${xBtn}`, b: `<div class="crc"><div class="crw" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${DL1[i]}</span>`).join('')}</div><div class="crg">${L.map(x => { const y = !!(D[x] || {}).cr, q = pd(x); return `<button data-a="crDia" data-d="${x}" class="${y ? 'on' : ''}${x === h ? ' hoy' : ''}" aria-pressed="${y}" aria-label="${esc(fday(x))}"${x > h ? ' disabled' : ''}>${q.getDate()}</button>`; }).join('')}</div></div><p class="note">${plural(n, 'día')} con creatina en cinco semanas${st > 1 ? ` · racha de ${st} días` : ''}. Para apuntar agua o comida de otro día, usa las flechas de la fecha en Nutrición.</p>`};
+}});
+A.crDia = (t, ev, o) => { const d = t.dataset.d; if (d > ds()) return; crPon(d, !(D[d] || {}).cr); renderSheet(o); };
 A.waAdd = t => { const day = ensureDay(NV.date); day.wa = Math.max(0, (day.wa || 0) + +t.dataset.v); saveD(day); render(); };
 A.nDay = t => { NV.date = addD(NV.date, +t.dataset.d); if (NV.date > ds()) NV.date = ds(); render(); };
 A.nToday = () => { NV.date = ds(); render(); };
@@ -3002,7 +3016,7 @@ function privText(){
   <h3>Qué datos se guardan</h3>
   <ul><li>Tu <b>correo</b> y, si entras con Google, tu nombre y foto de perfil.</li>
   <li>Tu <b>perfil</b>: sexo, edad, peso, estatura, nivel de actividad, objetivo y, si lo pones, tu % de grasa. Pueden ser <b>datos de salud</b>.</li>
-  <li>Lo que apuntas en la app: entrenos, pesos, comidas, recetas, despensa, lista de la compra, precios de tus tickets, metas, agua, creatina, pasos y ajustes.</li>
+  <li>Lo que apuntas en la app: entrenos, pesos, el material de los sitios que guardes, comidas, recetas, despensa, lista de la compra, precios de tus tickets, metas, agua, creatina, pasos y ajustes.</li>
   <li>Para los avisos: un identificador de notificaciones de tu móvil, tu zona horaria, los días y las horas que elijas y, si activas el de entrenar, el nombre de la rutina que toca.</li>
   <li>Si conectas la app <b>Novalift Pasos</b> (Android): los pasos de cada día que cuenta tu móvil en Salud conectada, guardados con un código aleatorio que solo conocen tu cuenta y esa app.</li></ul>
   <p>Nunca se guarda tu contraseña en claro: la gestiona Firebase de forma cifrada y nadie puede leerla. La app no accede a tu Gmail, tus contactos ni tu ubicación, y de tus fotos solo usa las que elijas tú. Las <b>fotos de progreso</b> y las que pongas en tus recetas se guardan solo en tu móvil: no se suben a tu cuenta ni las ve nadie más. Si marcas una molestia para adaptar la rutina, se recuerda diez días en tu móvil y tampoco se sube.</p>
@@ -3742,7 +3756,7 @@ SECTIONS.push({t: 'Rangos de fuerza', k: 'rango rangos nivel liga hierro bronce 
 let anSVG, anScan, anDef, anCap, anErrs, anToggle, anMini, anKey;
 {
   /* miniaturas: un solo archivo con todos los ejercicios */
-  const MINI = {"cols":13,"rows":21,"ids":["pb","pbi","pce","pmp","pbm","pim","apm","ppm","pic","pdm","pec","cpo","fon","jal","jae","jmu","rsp","rma","ral","rba","rmu","rtb","dom","kdx","kds","kdn","kdg","kde","kbh","doa","kap","kas","kbc","kmu","klt","klf","pul","pmu","pmr","hip","pmi","phm","phq","elm","elq","elp","dpo","fpu","enc","cba","cbz","cma","cmt","cmb","cmi","cpr","cpl","ccu","cby","tcu","tba","tov","tka","teu","pfr","pfm","tfm","tex","sen","smp","gob","hac","pen","pre","prh","gpr","ext","cfs","cft","zan","bul","htb","htm","abd","adu","pgl","gmq","gpi","gse","crm","crp","elc","krt","rab","pla","rpo","kfl","kft","kfi","kfp","kfr","kfa","kfx","kf1","kfe","kfk","khp","kpi","kpl","kpn","ktp","ksq","ksj","kzb","kbu","kps","kns","kpg","kgp","kls","khh","kdf","kpc","kcr","kmt","kbp","kco","cci","w_knees","kcz","w_jj","eli","bic","abk","rem","esc","ski","w_armc","w_armsw","w_catcow","w_thor","w_yt","w_legsw","w_lunge","w_gm","w_calf","w_deadbug","w_wrist","w_scappush","w_incpu","w_bwsq","w_bridge","w_plank","w_scappull","pdb","pip","cpj","aim","pov","fas","jap","jas","rpu","rsb","sup","fwk","arn","elf","paj","pjp","rme","pmm","enb","lmp","roe","cco","csp","cin","cpz","cmu","ptr","tun","pnm","sfr","ssu","sub","isw","zin","pr1","thr","pms","pmd","pm1","ptp","abp","gmb","kbs","pgu","psr","gma","cbi","cri","gir","pal","erp","elt","bdg","cam","jjk","e_pec","e_nin","e_tri","e_del","e_ant","e_cua","e_isq","e_glu","e_pso","e_gem","e_adu","e_cob","e_cue","e_rod","cms","cpa","pan","ppo","trv","jad","rbd","pum","rmp","elu","phd","bel","zmp","cfp","htp","mha","mhe","pdt","rmd","gmp","grt","rtz","tab","ccl","bre","ccv","ptm","pcd","rtp","rud","jup","hre","emq","vik","elk","rpm","efp","tmc","vsq","prv","sis","cfr","ghd","hpi","bmp","gbu","tib","fla","cde","stp"]}, MIX = {}; MINI.ids.forEach((k, i) => { MIX[k] = i; });
+  const MINI = {"cols":13,"rows":23,"ids":["pb","pbi","pce","pmp","pbm","pim","apm","ppm","pic","pdm","pec","cpo","fon","jal","jae","jmu","rsp","rma","ral","rba","rmu","rtb","dom","kdx","kds","kdn","kdg","kde","kbh","doa","kap","kas","kbc","kmu","klt","klf","pul","pmu","pmr","hip","pmi","phm","phq","elm","elq","elp","dpo","fpu","enc","cba","cbz","cma","cmt","cmb","cmi","cpr","cpl","ccu","cby","tcu","tba","tov","tka","teu","pfr","pfm","tfm","tex","sen","smp","gob","hac","pen","pre","prh","gpr","ext","cfs","cft","zan","bul","htb","htm","abd","adu","pgl","gmq","gpi","gse","crm","crp","elc","krt","rab","pla","rpo","kfl","kft","kfi","kfp","kfr","kfa","kfx","kf1","kfe","kfk","khp","kpi","kpl","kpn","ktp","ksq","ksj","kzb","kbu","kps","kns","kpg","kgp","kls","khh","kdf","kpc","kcr","kmt","kbp","kco","cci","w_knees","kcz","w_jj","eli","bic","abk","rem","esc","ski","w_armc","w_armsw","w_catcow","w_thor","w_yt","w_legsw","w_lunge","w_gm","w_calf","w_deadbug","w_wrist","w_scappush","w_incpu","w_bwsq","w_bridge","w_plank","w_scappull","pdb","pip","cpj","aim","pov","fas","jap","jas","rpu","rsb","sup","fwk","arn","elf","paj","pjp","rme","pmm","enb","lmp","roe","cco","csp","cin","cpz","cmu","ptr","tun","pnm","sfr","ssu","sub","isw","zin","pr1","thr","pms","pmd","pm1","ptp","abp","gmb","kbs","pgu","psr","gma","cbi","cri","gir","pal","erp","elt","bdg","cam","jjk","e_pec","e_nin","e_tri","e_del","e_ant","e_cua","e_isq","e_glu","e_pso","e_gem","e_adu","e_cob","e_cue","e_rod","cms","cpa","pan","ppo","trv","jad","rbd","pum","rmp","elu","phd","bel","zmp","cfp","htp","mha","mhe","pdt","rmd","gmp","grt","rtz","tab","ccl","bre","ccv","ptm","pcd","rtp","rud","jup","hre","emq","vik","elk","rpm","efp","tmc","vsq","prv","sis","cfr","ghd","hpi","bmp","gbu","tib","fla","cde","stp","pds","rmi","pgd","gpp","grs","gab","gph","gla","gcu","gtr","gsq","gpm","rmc","cmc","smc"]}, MIX = {}; MINI.ids.forEach((k, i) => { MIX[k] = i; });
   /* ejercicios creados por ti: uno parecido según el grupo y el material */
   const GUESS = {pecho: e => e.eq === 'maq' ? 'ppm' : e.eq === 'pol' ? 'cpo' : e.eq === 'man' ? 'pbm' : 'pb', espalda: e => e.eq === 'pol' ? 'jal' : e.eq === 'man' ? 'rmu' : e.eq === 'bar' ? 'rba' : 'rma',
     hombro: e => e.eq === 'man' ? 'phm' : e.eq === 'pol' ? 'elp' : 'phq', biceps: e => e.eq === 'pol' ? 'cpl' : e.eq === 'bar' ? 'cba' : e.eq === 'maq' ? 'cpr' : 'cma', triceps: e => e.eq === 'pol' ? 'tcu' : e.eq === 'maq' ? 'tex' : 'pfm',
@@ -3751,6 +3765,7 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle, anMini, anKey;
   const cg = (g, f) => { GUESS[g] = e => CALQ.includes(e.eq) ? f(e) : G0[g](e); };
   cg('pecho', e => e.eq === 'par' ? 'fon' : 'kfl'); cg('espalda', e => e.eq === 'bfi' ? 'dom' : 'kap'); cg('hombro', () => 'kfk'); cg('biceps', () => 'kbc');
   cg('triceps', e => e.eq === 'par' ? 'fon' : 'kft'); cg('cuad', () => 'ksq'); cg('isq', () => 'kpg'); cg('core', e => e.eq === 'bfi' ? 'elc' : 'kcr'); cg('cardio', () => 'kbp');
+  { const GO = {pecho: 'gpp', espalda: 'grs', hombro: 'gla', biceps: 'gcu', triceps: 'gtr', cuad: 'gsq', isq: 'gpm'}, MO = {espalda: 'rmc', biceps: 'cmc', cuad: 'smc'}; for (const g in GUESS) { const f = GUESS[g]; GUESS[g] = e => (e.eq === 'gom' && GO[g]) || (e.eq === 'moc' && MO[g]) || f(e); } }
   const keyOf = id => { if (MIX[id] != null) return id; const x = exGet(id); if (!x) return null; if (x.like && MIX[x.like] != null) return x.like; const g = GUESS[x.g]; return g ? g(x) : null; };
   anKey = keyOf;
   const TX = {}; for (const [ks, t] of Object.entries({
@@ -3758,6 +3773,7 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle, anMini, anKey;
     'ppm pic pdm': 'Empuja en 1 s · vuelve en 2 s',
     'pec cpo adu': 'Cierra en 1 s · abre en 2 s',
     'apm': 'Abre en 2 s · cierra en 1 s',
+    'pds': 'Baja en 2 s · para en el suelo · empuja en 1 s', 'rmi rmc grs': 'Tira en 1 s · estira en 2 s', 'pgd': 'Sube 1 s · aprieta 1 s · baja 2 s', 'gpp gph': 'Empuja en 1 s · vuelve frenando en 2 s', 'gab': 'Abre en 1 s · vuelve en 2 s', 'gla gcu cmc': 'Sube en 1 s · baja en 2 s', 'gtr': 'Estira en 1 s · vuelve en 2 s', 'gsq smc gpm': 'Baja en 2 s · sube en 1 s',
     'fon sen smp hac pen zan bul gob pmr ksq kzb kbu': 'Baja en 2 s · sube en 1 s',
     'jal jae jmu': 'Tira en 1 s · sube en 2 s',
     'rsp rma ral': 'Tira en 1 s · estira en 2 s',
@@ -3842,7 +3858,7 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle, anMini, anKey;
   })) for (const k of ks.split(' ')) TX[k] = t;
   /* verbo de la fase en que trabaja el músculo | verbo de la vuelta */
   const VERB = {}; for (const [ks, t] of Object.entries({
-    'ptm vik vsq prv': 'Empuja|Baja', 'pcd': 'Cierra|Abre', 'rtp rud': 'Tira|Estira', 'jup': 'Baja|Sube', 'hre emq elk rpm efp sis ghd bmp gbu fla': 'Sube|Baja', 'tmc': 'Estira|Vuelve', 'cfr': 'Dobla|Estira', 'hpi': 'Empuja|Vuelve', 'tib': 'Tira|Vuelve', 'cde': 'Enrolla|Baja', 'pan phd ppo': 'Empuja|Vuelve', 'trv jad pum': 'Baja|Sube', 'rbd rmp': 'Tira|Estira', 'elu cms cpa bel zmp htp pdt rmd gmp': 'Sube|Baja', 'cfp': 'Dobla|Estira', 'mha': 'Abre|Vuelve', 'mhe': 'Atrás|Vuelve', 'grt': 'Empuja|Vuelve', 'rtz': 'Gira|Vuelve', 'tab': 'Encoge|Vuelve',
+    'ptm vik vsq prv': 'Empuja|Baja', 'pds gph': 'Empuja|Baja', 'gpp': 'Empuja|Vuelve', 'rmi rmc': 'Tira|Baja', 'grs': 'Tira|Estira', 'gab': 'Abre|Vuelve', 'pgd gla gcu cmc gsq smc gpm': 'Sube|Baja', 'gtr': 'Estira|Vuelve', 'pcd': 'Cierra|Abre', 'rtp rud': 'Tira|Estira', 'jup': 'Baja|Sube', 'hre emq elk rpm efp sis ghd bmp gbu fla': 'Sube|Baja', 'tmc': 'Estira|Vuelve', 'cfr': 'Dobla|Estira', 'hpi': 'Empuja|Vuelve', 'tib': 'Tira|Vuelve', 'cde': 'Enrolla|Baja', 'pan phd ppo': 'Empuja|Vuelve', 'trv jad pum': 'Baja|Sube', 'rbd rmp': 'Tira|Estira', 'elu cms cpa bel zmp htp pdt rmd gmp': 'Sube|Baja', 'cfp': 'Dobla|Estira', 'mha': 'Abre|Vuelve', 'mhe': 'Atrás|Vuelve', 'grt': 'Empuja|Vuelve', 'rtz': 'Gira|Vuelve', 'tab': 'Encoge|Vuelve',
     'pb pbi pce pmp pbm pim pmi phm phq pre prh kfl kfi kfr kfp kft kf1 kfe kfk khp': 'Empuja|Baja',
     'ppm pic pdm tfm gmq': 'Empuja|Vuelve',
     'pdb pip arn pmm lmp pr1': 'Empuja|Baja', 'aim': 'Cierra|Abre', 'cpj pov fas sup elf paj rme enb cco csp cin cpz cmu sfr ssu sub thr pms pmd pm1 gmb kbs pgu psr gma erp elt': 'Sube|Baja',
@@ -3871,6 +3887,21 @@ let anSVG, anScan, anDef, anCap, anErrs, anToggle, anMini, anKey;
   anCap = id => TX[keyOf(id)] || '';
   /* ----- errores comunes ----- */
   const E = {
+    pds: ['Dejar caer los codos contra el suelo.', 'Abrir los codos en cruz.', 'Rebotar en el suelo para subir.'],
+    rmi: ['Redondear la espalda.', 'Subir el tronco en cada repetición para ayudarte.', 'Tirar hacia el pecho encogiendo los hombros.'],
+    pgd: ['Arquear la espalda al subir.', 'Poner los pies demasiado lejos.', 'Empujar con las puntas en vez de con los talones.'],
+    gpp: ['Dejar que la goma se suba hacia el cuello.', 'Echar el cuerpo hacia delante para empujar.', 'Volver de golpe.'],
+    grs: ['Poner la goma en la punta de los pies: puede soltarse.', 'Balancear el tronco.', 'Encoger los hombros.'],
+    gab: ['Doblar los codos.', 'Subir los hombros hacia las orejas.', 'Arquear la espalda al abrir.'],
+    gph: ['Arquear la espalda para subir.', 'Pisar la goma con la punta: písala con la mitad del pie.', 'Bajar de golpe.'],
+    gla: ['Subir por encima de los hombros.', 'Coger impulso con el cuerpo.', 'Usar una goma tan dura que no llegas arriba.'],
+    gcu: ['Adelantar los codos.', 'Balancear la espalda.', 'Soltar la tensión de golpe al bajar.'],
+    gtr: ['Abrir los codos.', 'Arquear la espalda.', 'Pisar mal la goma: comprueba que no se suelta.'],
+    gsq: ['Dejar que las rodillas se metan hacia dentro.', 'Despegar los talones.', 'Bajar solo un poco.'],
+    gpm: ['Redondear la espalda.', 'Convertirlo en una sentadilla.', 'Coger la goma tan larga que arriba no hay tensión.'],
+    rmc: ['Redondear la espalda.', 'Subir el tronco para ayudarte.', 'Llevar la carga suelta y que se mueva dentro.'],
+    cmc: ['Balancear la espalda.', 'Adelantar los codos.', 'Coger un asa que no aguante el peso: pruébala antes.'],
+    smc: ['Redondear la espalda por el peso.', 'Despegar los talones.', 'Dejar que las rodillas se metan hacia dentro.'],
     ptm: ['Colocarse muy arriba o muy abajo en el banco.', 'Despegar el culo del banco.', 'Doblar las muñecas hacia atrás.'],
     pcd: ['Empujar con las manos.', 'Subir los hombros hacia las orejas.', 'Abrir demasiado y forzar el hombro.'],
     rtp: ['Despegar el pecho para subir más peso.', 'Tirar encogiendo los hombros.', 'Bajar de golpe.'],
@@ -4182,6 +4213,7 @@ function wupPlan(w){
     leg: gs.has('isq') ? ['bpi', 'bdi', 'sen', 'pue', 'zan', 'tal'] : ['bpi', 'sen', 'zan', 'pue', 'tal']};
   if (!gs.has('gemelo')) pools.leg = pools.leg.filter(k => k !== 'tal');
   else pools.leg = ['bpi', 'sen', 'tal', ...pools.leg.filter(k => !['bpi', 'sen', 'tal'].includes(k))];
+  if (!(w.ex || []).some(e => (exGet(e.id) || {}).eq === 'bfi')) pools.pull = pools.pull.filter(k => k !== 'scp'); /* colgarse, solo si hoy hay barra */
   const no = hoyWu(w); if (no.length) for (const c in pools) pools[c] = pools[c].filter(k => !no.includes(k));
   const max = {push: 5, pull: 5, leg: 5, core: 2}, slots = {};
   let left = 6;
@@ -4761,7 +4793,7 @@ const exLin = e => serTx(e);
 /* fotos de los ejercicios principales de una rutina */
 const progPics = L => { const v = []; for (const r of L) for (const e of r.ex.slice(0, 2)) if (!v.includes(e.id) && v.length < 4) v.push(e.id); return `<span class="ppics">${v.map(i => anMini(i)).join('')}</span>`; };
 function progSheet(){
-  openSheet({kind: 'progs', cls: 'tall', render: () => { const c = modeOf(), L = PROGS.filter(p => c === 'gc' || p.m === c); return {h: `<h2>Programas</h2>${xBtn}`, b: `<p class="muted">Rutinas ya pensadas para usar tal cual o cambiarlas a tu gusto. La app va eligiendo la que toca cada día.</p>${L.map(p => `<button class="pcard" data-a="progOpen" data-id="${p.id}">${progPics(p.rut)}<b>${esc(p.n)}</b><span class="muted small">${p.dias} días · ${NIV[p.niv].toLowerCase()} · unos ${estMin(p.rut[0])} min</span><span class="pdesc">${esc(p.d)}</span></button>`).join('')}`}; }});
+  openSheet({kind: 'progs', cls: 'tall', render: () => { const c = modeOf(), L = PROGS.filter(p => c === 'gc' || p.m === c); return {h: `<h2>Programas</h2>${xBtn}`, b: `<p class="muted">Rutinas ya pensadas para usar tal cual o cambiarlas a tu gusto. La app va eligiendo la que toca cada día.</p><button class="card medk" data-a="meAbre"><span class="medi">${ic('casa')}</span><span><b>¿Tienes poco material?</b><small>Di qué tienes y te monto el entreno</small></span>${ic('right')}</button>${L.map(p => `<button class="pcard" data-a="progOpen" data-id="${p.id}">${progPics(p.rut)}<b>${esc(p.n)}</b><span class="muted small">${p.dias} días · ${NIV[p.niv].toLowerCase()} · unos ${estMin(p.rut[0])} min</span><span class="pdesc">${esc(p.d)}</span></button>`).join('')}`}; }});
 }
 A.progs = () => progSheet();
 A.progOpen = t => { const p = PROGS.find(x => x.id === t.dataset.id); if (p) rutPrev({n: TR(p.n), sub: `${p.dias} días por semana · ${NIV[p.niv].toLowerCase()}`, d: p.d, rut: EN ? p.rut.map(r => ({...r, n: TR(r.n)})) : p.rut, prog: 1}); };
@@ -5443,7 +5475,7 @@ function fechaLee(s){
 }
 /* palabras de otras apps (en inglés o en español) → las nuestras */
 const IMS = {}; for (const [k, v] of Object.entries({bench: 'banca banco', press: 'prensa', barbell: 'barra', dumbbell: 'mancuerna mancuernas db', machine: 'maquina', cable: 'polea cables', smith: 'multipower', incline: 'inclinado inclinada', decline: 'declinado declinada', squat: 'sentadilla sentadillas squats', deadlift: 'muerto', romanian: 'rumano rdl', row: 'remo rowing', pulldown: 'jalon', pullup: 'dominada dominadas pullups', chinup: 'chinups', dip: 'fondo fondos dips', pushup: 'flexion flexiones lagartijas pushups', raise: 'elevacion elevaciones raises', lateral: 'laterales side', front: 'frontal frontales', leg: 'pierna piernas legs', calf: 'gemelo gemelos pantorrilla pantorrillas calves', shoulder: 'hombro hombros militar', overhead: 'cabeza ohp', triceps: 'tricep', biceps: 'bicep', hammer: 'martillo', preacher: 'predicador scott', curl: 'curls', fly: 'apertura aperturas flys flyes butterfly crossover crossovers cruce', lunge: 'zancada zancadas lunges', bulgarian: 'bulgara', hip: 'cadera', thrust: 'thrusts', glute: 'gluteo gluteos', bridge: 'puente', abduction: 'abduccion abductores abductora', adduction: 'aduccion aductores aductora', plank: 'plancha', crunch: 'crunches abdominales situp', shrug: 'encogimiento encogimientos shrugs', kickback: 'patada kickbacks', assisted: 'asistido asistida asistidas asistidos', seated: 'sentado sentada', standing: 'pie', lying: 'tumbado tumbada', reverse: 'inverso inversa inverted', single: 'unilateral one una', close: 'cerrado estrecho', wide: 'ancho', bodyweight: 'corporal peso', extension: 'extensiones extensions', kettlebell: 'rusa kb', chest: 'pecho pec', back: 'espalda lumbar lumbares', rope: 'cuerda', treadmill: 'cinta', running: 'correr run carrera', cycling: 'bicicleta bike ciclismo spinning', elliptical: 'eliptica', skullcrusher: 'frances skullcrushers', hanging: 'colgado', knee: 'rodilla rodillas'})) { IMS[k] = k; for (const x of v.split(' ')) IMS[x] = k; }
-const IMR = `pb bench press barbell|pb bench press|pbm bench press dumbbell|pbi incline bench press barbell|pim incline bench press dumbbell|pim incline press dumbbell|pdb decline bench press barbell|pdb decline bench press|pmp bench press smith|pip incline bench press smith|ppm chest press machine|pic incline chest press machine|pdm decline chest press machine|pec chest fly machine|pec pec deck|pec fly deck|pec fly machine|cpo cable fly|cpo cable chest fly|cpj low cable fly|apm chest fly dumbbell|apm fly dumbbell|aim incline chest fly dumbbell|aim incline fly dumbbell|fon dip|fon chest dip|fon triceps dip|fas dip assisted|fas chest dip assisted|kfe bench dip|kfl pushup|kfi incline pushup|kfp decline pushup|kfr knee pushup|kft diamond pushup|pov pullover dumbbell|jap lat pulldown|jap pulldown cable|jap lat pulldown cable|jap chest pulldown|jae close lat pulldown|jae close pulldown|jal wide neutral pulldown|jas reverse lat pulldown|jas reverse pulldown|jmu single lat pulldown|jmu single pulldown|jap lat pulldown machine|pul straight arm pulldown|pul straight arm lat pulldown cable|dom pullup|kds chinup|doa pullup assisted|doa assisted pullup machine|doa chinup assisted|rsp seated cable row|rsp seated row cable|rsp cable row|rma seated row machine|rma row machine|rma iso lateral row machine|ral high row machine|rba row barbell|rba bent over row barbell|rmu row dumbbell|rmu bent over row dumbbell|rmu single row dumbbell|rtb t bar row|rsb chest supported row dumbbell|rsb chest supported incline row dumbbell|rpu single cable row|pmu deadlift barbell|pmu deadlift|hip back extension|hip hyperextension|hip hiperextensiones|kap reverse row|kap australian pullup|kmu muscle up|sup superman|fwk farmers walk|kbh dead hang|klf front lever|pmi overhead press barbell|pmi overhead press|pmi shoulder press barbell|phm shoulder press dumbbell|phm overhead press dumbbell|phm seated shoulder press dumbbell|phq shoulder press machine|phq seated shoulder press machine|pmm overhead press smith|pmm shoulder press smith|arn arnold press|arn arnold press dumbbell|elm lateral raise dumbbell|elm lateral raise|elq lateral raise machine|elp lateral raise cable|elp single lateral raise cable|dpo rear delt reverse fly machine|dpo reverse fly machine|dpo rear delt fly machine|paj rear delt reverse fly dumbbell|paj reverse fly dumbbell|pjp rear delt reverse fly cable|pjp reverse fly cable|fpu face pull|fpu face pull cable|elf front raise dumbbell|elf front raise|rme upright row barbell|rme upright row|enc shrug dumbbell|enc shrug|enb shrug barbell|lmp landmine press|roe external rotation cable|khp handstand pushup|kfk pike pushup|kpl handstand|cba biceps curl barbell|cba curl barbell|cbz ez bar curl|cbz ez bar biceps curl|cbz curl z|cma biceps curl dumbbell|cma curl dumbbell|cmt hammer curl dumbbell|cmt hammer curl|ccu hammer curl cable|ccu rope curl cable|cpr preacher curl machine|cms biceps curl machine|cms arm curl machine|cms seated biceps curl machine|jad iso lateral pulldown|jad pulldown iso lateral machine|trv vertical traction|rbd low row machine|rbd iso lateral low row|pum pullover machine|rmp bent over row smith|rmp row smith|elu back extension machine|elu lower back machine|phd iso lateral shoulder press|phd shoulder press plate loaded machine|pan wide chest press machine|pan iso lateral chest press machine|ppo standing cable chest press|ppo chest press cable|cpa overhead curl cable|bel belt squat|bel belt squat machine|zmp split squat smith|zmp lunge smith|cfp standing leg curl|cfp standing leg curl machine|htp hip thrust smith|mha standing hip abduction machine|mhe hip extension machine|pdt deadlift machine|rmd romanian deadlift smith|gmp standing calf raise smith|gmp calf raise smith|grt calf extension machine seated|rtz torso rotation|rtz torso rotation machine|tab total abdominal machine|ptm lying chest press machine|rtp chest supported t bar row|rtp t bar row chest supported machine|rud single row machine|rud iso lateral single row|jup single lat pulldown cable|jup single pulldown cable|hre reverse hyperextension|hre reverse hyper|emq shrug machine|vik viking press|elk standing lateral raise machine|rpm upright row cable|efp front raise cable|tmc overhead triceps extension machine|vsq v squat|vsq v squat machine|prv vertical leg press|prv leg press vertical machine|sis sissy squat|cfr kneeling leg curl|cfr kneeling leg curl machine|ghd glute ham raise|ghd ghd|hpi standing hip thrust machine|bmp bulgarian split squat smith|bmp bulgarian squat smith|gbu donkey calf raise|tib tibialis raise|tib tibialis raise machine|fla side bend back extension|cde decline crunch|cde decline situp|stp stepper|stp step machine|ccl spinning|ccl indoor cycling|bre recumbent bike|ccv curved treadmill|cpz preacher curl barbell|cpz preacher curl|cpl biceps curl cable|cpl curl cable|cby bayesian curl|cby behind back curl cable|cmi seated incline curl dumbbell|cmi incline curl dumbbell|cco concentration curl|csp spider curl|cin reverse curl barbell|cin reverse curl|cmu wrist curl|tcu triceps rope pushdown|tcu triceps pushdown rope cable|tcu triceps extension rope|tba triceps pushdown|tba triceps pushdown cable|tba triceps extension cable|tov overhead triceps extension cable|tov overhead triceps extension|pfr skullcrusher barbell|pfr skullcrusher|pfm skullcrusher dumbbell|pnm triceps extension dumbbell|pnm overhead triceps extension dumbbell|tun single triceps pushdown cable|ptr triceps kickback dumbbell|pce close bench press barbell|tfm seated dip machine|tfm dip machine|tex triceps extension machine|sen squat barbell|sen squat|sen back squat barbell|sfr front squat|sfr front squat barbell|smp squat smith|hac hack squat|hac hack squat machine|pen pendulum squat|pre leg press|pre leg press machine|prh leg press horizontal machine|prh seated leg press|pr1 single leg press machine|ext leg extension|ext leg extension machine|zan lunge dumbbell|zan walking lunge dumbbell|zan lunge|zin reverse lunge dumbbell|zin reverse lunge|bul bulgarian split squat|bul bulgarian squat|bul bulgarian split squat dumbbell|gob goblet squat|ksq squat bodyweight|ksj jump squat|kzb lunge bodyweight|kps pistol squat|sub step up|sub step up dumbbell|isw wall sit|ssu sumo squat|ssu sumo squat kettlebell|thr thruster dumbbell|thr thruster|cft lying leg curl|cft lying leg curl machine|cft leg curl|cft femoral lying|cfs seated leg curl|cfs seated leg curl machine|cfs femoral seated|cfs curl femoral seated machine|cft curl femoral lying machine|pmr romanian deadlift barbell|pmr romanian deadlift|pmr stiff leg deadlift|pmd romanian deadlift dumbbell|pms sumo deadlift|pms sumo deadlift barbell|pm1 single leg romanian deadlift|htb hip thrust barbell|htb hip thrust|htm hip thrust machine|abd hip abduction machine|abd hip abduction|abd abduction|adu hip adduction machine|adu hip adduction|adu adduction|gmq glute kickback machine|pgl glute kickback cable|pgl standing cable glute kickback|abp hip abduction cable|kpg glute bridge|pgu single leg glute bridge|gmb good morning|gmb good morning barbell|kbs kettlebell swing|ptp cable pull through|kns nordic hamstrings curl|kns nordic curl|gpi standing calf raise|gpi standing calf raise machine|gpi calf raise|gse seated calf raise|gse seated calf raise machine|gpr calf press machine|gpr leg press calf|gpr calf extension machine|gma standing calf raise dumbbell|kgp single leg standing calf raise|crm crunch machine|crp cable crunch|elc hanging leg raise|krt hanging knee raise|rab ab wheel|rab abdominal wheel|pla plank|kpc side plank|kpc lateral plank|rpo cable woodchop|rpo cable twist|kcr crunch|cbi bicycle crunch|cri reverse crunch|gir russian twist|pal pallof press|erp knee raise parallel bars|erp leg raise parallel bars|elt lying leg raise|elt leg raise|bdg dead bug|kmt mountain climber|kls l sit|khh hollow hold|kdf dragon flag|cci treadmill|kco running|cam walking|cam incline walking treadmill|eli elliptical|eli elliptical trainer|bic cycling|bic stationary cycling|rem row machine|rem ergometro|esc stair machine|esc stair climber|esc stairmaster|abk air cycling|abk assault cycling|ski ski erg|ski skierg|kbp burpee|kcz jump rope|kcz comba|jjk jumping jack`.split('|').map(l => { const [id, ...t] = l.split(' '); return [id, t]; });
+const IMR = `pds floor press dumbbell|pds dumbbell floor press|rmi bent over row dumbbell|rmi dumbbell bent over row|pgd glute bridge dumbbell|gpp chest press band|grs seated row band|gab band pullaparts|gab band pull apart|gph shoulder press band|gla lateral raise band|gcu bicep curl band|gtr triceps extension band|gsq squat band|gpm romanian deadlift band|pb bench press barbell|pb bench press|pbm bench press dumbbell|pbi incline bench press barbell|pim incline bench press dumbbell|pim incline press dumbbell|pdb decline bench press barbell|pdb decline bench press|pmp bench press smith|pip incline bench press smith|ppm chest press machine|pic incline chest press machine|pdm decline chest press machine|pec chest fly machine|pec pec deck|pec fly deck|pec fly machine|cpo cable fly|cpo cable chest fly|cpj low cable fly|apm chest fly dumbbell|apm fly dumbbell|aim incline chest fly dumbbell|aim incline fly dumbbell|fon dip|fon chest dip|fon triceps dip|fas dip assisted|fas chest dip assisted|kfe bench dip|kfl pushup|kfi incline pushup|kfp decline pushup|kfr knee pushup|kft diamond pushup|pov pullover dumbbell|jap lat pulldown|jap pulldown cable|jap lat pulldown cable|jap chest pulldown|jae close lat pulldown|jae close pulldown|jal wide neutral pulldown|jas reverse lat pulldown|jas reverse pulldown|jmu single lat pulldown|jmu single pulldown|jap lat pulldown machine|pul straight arm pulldown|pul straight arm lat pulldown cable|dom pullup|kds chinup|doa pullup assisted|doa assisted pullup machine|doa chinup assisted|rsp seated cable row|rsp seated row cable|rsp cable row|rma seated row machine|rma row machine|rma iso lateral row machine|ral high row machine|rba row barbell|rba bent over row barbell|rmu row dumbbell|rmu single row dumbbell|rtb t bar row|rsb chest supported row dumbbell|rsb chest supported incline row dumbbell|rpu single cable row|pmu deadlift barbell|pmu deadlift|hip back extension|hip hyperextension|hip hiperextensiones|kap reverse row|kap australian pullup|kmu muscle up|sup superman|fwk farmers walk|kbh dead hang|klf front lever|pmi overhead press barbell|pmi overhead press|pmi shoulder press barbell|phm shoulder press dumbbell|phm overhead press dumbbell|phm seated shoulder press dumbbell|phq shoulder press machine|phq seated shoulder press machine|pmm overhead press smith|pmm shoulder press smith|arn arnold press|arn arnold press dumbbell|elm lateral raise dumbbell|elm lateral raise|elq lateral raise machine|elp lateral raise cable|elp single lateral raise cable|dpo rear delt reverse fly machine|dpo reverse fly machine|dpo rear delt fly machine|paj rear delt reverse fly dumbbell|paj reverse fly dumbbell|pjp rear delt reverse fly cable|pjp reverse fly cable|fpu face pull|fpu face pull cable|elf front raise dumbbell|elf front raise|rme upright row barbell|rme upright row|enc shrug dumbbell|enc shrug|enb shrug barbell|lmp landmine press|roe external rotation cable|khp handstand pushup|kfk pike pushup|kpl handstand|cba biceps curl barbell|cba curl barbell|cbz ez bar curl|cbz ez bar biceps curl|cbz curl z|cma biceps curl dumbbell|cma curl dumbbell|cmt hammer curl dumbbell|cmt hammer curl|ccu hammer curl cable|ccu rope curl cable|cpr preacher curl machine|cms biceps curl machine|cms arm curl machine|cms seated biceps curl machine|jad iso lateral pulldown|jad pulldown iso lateral machine|trv vertical traction|rbd low row machine|rbd iso lateral low row|pum pullover machine|rmp bent over row smith|rmp row smith|elu back extension machine|elu lower back machine|phd iso lateral shoulder press|phd shoulder press plate loaded machine|pan wide chest press machine|pan iso lateral chest press machine|ppo standing cable chest press|ppo chest press cable|cpa overhead curl cable|bel belt squat|bel belt squat machine|zmp split squat smith|zmp lunge smith|cfp standing leg curl|cfp standing leg curl machine|htp hip thrust smith|mha standing hip abduction machine|mhe hip extension machine|pdt deadlift machine|rmd romanian deadlift smith|gmp standing calf raise smith|gmp calf raise smith|grt calf extension machine seated|rtz torso rotation|rtz torso rotation machine|tab total abdominal machine|ptm lying chest press machine|rtp chest supported t bar row|rtp t bar row chest supported machine|rud single row machine|rud iso lateral single row|jup single lat pulldown cable|jup single pulldown cable|hre reverse hyperextension|hre reverse hyper|emq shrug machine|vik viking press|elk standing lateral raise machine|rpm upright row cable|efp front raise cable|tmc overhead triceps extension machine|vsq v squat|vsq v squat machine|prv vertical leg press|prv leg press vertical machine|sis sissy squat|cfr kneeling leg curl|cfr kneeling leg curl machine|ghd glute ham raise|ghd ghd|hpi standing hip thrust machine|bmp bulgarian split squat smith|bmp bulgarian squat smith|gbu donkey calf raise|tib tibialis raise|tib tibialis raise machine|fla side bend back extension|cde decline crunch|cde decline situp|stp stepper|stp step machine|ccl spinning|ccl indoor cycling|bre recumbent bike|ccv curved treadmill|cpz preacher curl barbell|cpz preacher curl|cpl biceps curl cable|cpl curl cable|cby bayesian curl|cby behind back curl cable|cmi seated incline curl dumbbell|cmi incline curl dumbbell|cco concentration curl|csp spider curl|cin reverse curl barbell|cin reverse curl|cmu wrist curl|tcu triceps rope pushdown|tcu triceps pushdown rope cable|tcu triceps extension rope|tba triceps pushdown|tba triceps pushdown cable|tba triceps extension cable|tov overhead triceps extension cable|tov overhead triceps extension|pfr skullcrusher barbell|pfr skullcrusher|pfm skullcrusher dumbbell|pnm triceps extension dumbbell|pnm overhead triceps extension dumbbell|tun single triceps pushdown cable|ptr triceps kickback dumbbell|pce close bench press barbell|tfm seated dip machine|tfm dip machine|tex triceps extension machine|sen squat barbell|sen squat|sen back squat barbell|sfr front squat|sfr front squat barbell|smp squat smith|hac hack squat|hac hack squat machine|pen pendulum squat|pre leg press|pre leg press machine|prh leg press horizontal machine|prh seated leg press|pr1 single leg press machine|ext leg extension|ext leg extension machine|zan lunge dumbbell|zan walking lunge dumbbell|zan lunge|zin reverse lunge dumbbell|zin reverse lunge|bul bulgarian split squat|bul bulgarian squat|bul bulgarian split squat dumbbell|gob goblet squat|ksq squat bodyweight|ksj jump squat|kzb lunge bodyweight|kps pistol squat|sub step up|sub step up dumbbell|isw wall sit|ssu sumo squat|ssu sumo squat kettlebell|thr thruster dumbbell|thr thruster|cft lying leg curl|cft lying leg curl machine|cft leg curl|cft femoral lying|cfs seated leg curl|cfs seated leg curl machine|cfs femoral seated|cfs curl femoral seated machine|cft curl femoral lying machine|pmr romanian deadlift barbell|pmr romanian deadlift|pmr stiff leg deadlift|pmd romanian deadlift dumbbell|pms sumo deadlift|pms sumo deadlift barbell|pm1 single leg romanian deadlift|htb hip thrust barbell|htb hip thrust|htm hip thrust machine|abd hip abduction machine|abd hip abduction|abd abduction|adu hip adduction machine|adu hip adduction|adu adduction|gmq glute kickback machine|pgl glute kickback cable|pgl standing cable glute kickback|abp hip abduction cable|kpg glute bridge|pgu single leg glute bridge|gmb good morning|gmb good morning barbell|kbs kettlebell swing|ptp cable pull through|kns nordic hamstrings curl|kns nordic curl|gpi standing calf raise|gpi standing calf raise machine|gpi calf raise|gse seated calf raise|gse seated calf raise machine|gpr calf press machine|gpr leg press calf|gpr calf extension machine|gma standing calf raise dumbbell|kgp single leg standing calf raise|crm crunch machine|crp cable crunch|elc hanging leg raise|krt hanging knee raise|rab ab wheel|rab abdominal wheel|pla plank|kpc side plank|kpc lateral plank|rpo cable woodchop|rpo cable twist|kcr crunch|cbi bicycle crunch|cri reverse crunch|gir russian twist|pal pallof press|erp knee raise parallel bars|erp leg raise parallel bars|elt lying leg raise|elt leg raise|bdg dead bug|kmt mountain climber|kls l sit|khh hollow hold|kdf dragon flag|cci treadmill|kco running|cam walking|cam incline walking treadmill|eli elliptical|eli elliptical trainer|bic cycling|bic stationary cycling|rem row machine|rem ergometro|esc stair machine|esc stair climber|esc stairmaster|abk air cycling|abk assault cycling|ski ski erg|ski skierg|kbp burpee|kcz jump rope|kcz comba|jjk jumping jack`.split('|').map(l => { const [id, ...t] = l.split(' '); return [id, t]; });
 const IMC = new Set('smith machine cable dumbbell barbell incline decline single reverse assisted front close sumo bodyweight kettlebell seated lying hanging knee side rope preacher hammer band weighted'.split(' '));
 const imTok = s => { let x = norm(s).replace(/pull[- ]?ups?/g, 'pullup').replace(/chin[- ]?ups?/g, 'chinup').replace(/push[- ]?ups?/g, 'pushup').replace(/sit[- ]?ups?/g, 'situp').replace(/skull ?crushers?/g, 'skullcrusher').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => IMS[w] || (w.length > 3 && w.endsWith('s') ? IMS[w.slice(0, -1)] || w : w)); return [...new Set(x.filter(w => !['de', 'del', 'con', 'en', 'el', 'la', 'al', 'a', 'the', 'with', 'y', 'and', 'grip', 'agarre'].includes(w)))]; };
 function imBusca(n){
@@ -6865,7 +6897,7 @@ function coSuave(id, reps, excl){
   const t = exType(id); if (t !== 'w') return t === 'bw' ? {t: 'repite', corto: 'sin llegar al fallo'} : null; const a = coHist(id, t, excl)[0], inc = exInc(id); if (!a) return consejo(id, reps, excl);
   let kg = coRed(a.kg * .9, inc); if (kg >= a.kg) kg = a.kg > inc ? a.kg - inc : a.kg; return {t: 'suave', kg, tit: `${n1(kg)} kg`, por: 'Día suave: acaba cada serie con 3 o 4 repeticiones en reserva.'};
 }
-const coDe = e => { if (!coOn() || !ED || ED.mode !== 'live') return null; ED.co = ED.co || {}; let c = ED.co[e.k]; if (c === undefined) c = ED.co[e.k] = (ED.w.sua ? coSuave : consejo)(e.id, e.reps, ED.w.id); return c; };
+const coDe = e => { if (!coOn() || !ED || ED.mode !== 'live') return null; ED.co = ED.co || {}; let c = ED.co[e.k]; if (c === undefined) c = ED.co[e.k] = e.fx ? meCo(e) : (ED.w.sua ? coSuave : consejo)(e.id, e.reps, ED.w.id); return c; };
 /* si solo toca repetir, basta con unas palabras en la línea de «Última vez» */
 const coCorto = e => { const c = coDe(e); return c && c.t === 'repite' && c.corto ? ` · <b>hoy, ${esc(c.corto)}</b>` : ''; };
 function coChip(e, i){
@@ -7627,14 +7659,14 @@ IC.sol = '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-1
    Por zona del cuerpo: ev = ejercicios que la cargan bastante (se cambian), le = que la cargan poco (valen si no hay otra cosa).
    Es una clasificación orientativa por cómo se hace cada ejercicio, no un consejo médico. */
 const HOY_Z = {
-  hom: ['Hombro', 'pmi pmm phm phq phd vik arn kfk khp kpi kpl kpn ktp fon fas kfe tfm kfp kfa kfx kf1 pb pbi pip pim pic pmp pan pce pec cpo apm aim cpj pcd pov rme rpm elm elq elk elf efp tov pnm tmc teu dom kds kdx kde kbh jap kmu klt klf krt elc kls sen gmb thr ski rab kbp jjk cpa cmi kpc', 'pbm ppm ptm pdm pdb ppo kfl kfi kfr kft lmp elp jal jae jas jad jup jmu trv kdn kdg doa pul pum pfr pfm tka cby rem smp bmp zmp paj pjp dpo fpu enc enb emq pmu pms pmr fwk sup kdf kmt kbs pla bdg ral abk sfr rpo hac'],
-  cod: ['Codo', 'pfr pfm tov pnm tmc tex teu kft kfe fon fas tfm pce kf1 kfx kfa cba cbz cpr cpz cin cmu kbc csp cmi dom kds kdn kdx kmu kas jas fwk klf khp', 'tcu tba tun tka ptr cma cmt cmb cpl ccu cby cco cms cpa kdg doa jal jae jap jad jup jmu trv pb pbi pbm pim pmp pip pdb ppm pic pdm ptm pan ppo kfl kfi kfr kfp kfk pmi pmm phm phq phd vik arn lmp rba rmu rsp rtb rma rsb rmp rtp rud rbd rpu ral kap pmu pms kbh kde klt enb enc emq rme rpm thr kpi kpl rem ski kbs kls'],
-  mun: ['Muñeca', 'khp kpi kpl kpn ktp kfl kfi kfr kfp kfa kfk kfx kf1 kft kfe kls kmu kmt kbp cba cin cmu sfr thr pmi pce rme rab kbs fwk arn', 'pb pbi pdb pmp pip pmm pbm pim phm cbz cpz cpl cpr cma cmt cmb cmi cco csp tba pfr pfm teu pnm rba rmp rmu rsb pmu pms pmr rmd pdt dom kds kdx kdn kap kas kbh krt elc gob ssu zan zin bul sub pmd pm1 gma enc enb lmp rpm fon fas gir pov apm aim elm elf rem ski abk roe jap jas'],
-  lum: ['Espalda baja', 'pmu pms pmr pmd rmd pdt pm1 ptp gmb kbs rba rmp rtb sen sfr smp thr ssu hip sup elu ghd kdf elt gir rtz fla rem ksj kbp pmi rab fwk', 'hac pen vsq pre pr1 prv prh hre zan zin bul bmp zmp gob kps sub kzb rsp rpu rmu pmm enb enc vik rme htb htp htm hpi crp kcr crm cde tab cri elc krt erp cbi kls khh rpo ski cci ccv kco kcz cin cba cbz abk jjk klf klt kfx gma gmp gpi gbu kns'],
-  cad: ['Cadera', 'ssu pms adu abd sen sfr smp hac pen vsq bel pre pr1 prv bul bmp kbu zan zin kzb zmp kps sub gob ksj pmu pmr gmb kbs htb elc krt erp elt kmt cbi tab kls kco cci ccv esc rem kbp thr cam', 'ksq prh isw ext pmd rmd pm1 ptp pdt htm htp hpi kpg pgu psr pgl gmq mha mhe abp gir cft cfs cfr cfp ghd hre hip jjk kcz stp eli bic ccl abk sis khh crp crm cde cri kns'],
-  rod: ['Rodilla', 'sis kps ksj sfr sen hac pen vsq bel smp pre prv pr1 ext zan kzb bul bmp kbu zmp gob sub isw thr kns kbp jjk kcz kco cci ccv', 'zin prh ksq ssu esc stp rem ccl abk kmt cam cft cfs cfr cfp ghd kfr crp rab mhe pms'],
-  tob: ['Tobillo', 'ksj kcz kbp kco jjk gpi gma gmp kgp gbu gpr cci ccv cam tib zan kzb sub sfr pm1 kps sis esc kmt', 'sen smp hac pen vsq gob bul bmp kbu zmp zin ksq ssu thr isw pre prv prh pr1 gse grt stp eli rem kns bel abk kbs'],
-  cue: ['Cuello', 'enc enb emq rme rpm sen gmb pmi pmm khp kpi kpl kfk fwk kcr cde crm cbi arn kdf', 'phm phq phd vik smp zmp bmp elm elq elk elf pmu pms pmr rba rmp dom kds jap thr khh crp']
+  hom: ['Hombro', 'pmi pmm phm phq phd vik arn kfk khp kpi kpl kpn ktp fon fas kfe tfm kfp kfa kfx kf1 pb pbi pip pim pic pmp pan pce pec cpo apm aim cpj pcd pov rme rpm elm elq elk elf efp tov pnm tmc teu dom kds kdx kde kbh jap kmu klt klf krt elc kls sen gmb thr ski rab kbp jjk cpa cmi kpc gph gtr gla', 'pbm ppm ptm pdm pdb ppo kfl kfi kfr kft lmp elp jal jae jas jad jup jmu trv kdn kdg doa pul pum pfr pfm tka cby rem smp bmp zmp paj pjp dpo fpu enc enb emq pmu pms pmr fwk sup kdf kmt kbs pla bdg ral abk sfr rpo hac pds gpp gab'],
+  cod: ['Codo', 'pfr pfm tov pnm tmc tex teu kft kfe fon fas tfm pce kf1 kfx kfa cba cbz cpr cpz cin cmu kbc csp cmi dom kds kdn kdx kmu kas jas fwk klf khp gtr', 'tcu tba tun tka ptr cma cmt cmb cpl ccu cby cco cms cpa kdg doa jal jae jap jad jup jmu trv pb pbi pbm pim pmp pip pdb ppm pic pdm ptm pan ppo kfl kfi kfr kfp kfk pmi pmm phm phq phd vik arn lmp rba rmu rsp rtb rma rsb rmp rtp rud rbd rpu ral kap pmu pms kbh kde klt enb enc emq rme rpm thr kpi kpl rem ski kbs kls gcu cmc pds gpp gph rmi grs rmc'],
+  mun: ['Muñeca', 'khp kpi kpl kpn ktp kfl kfi kfr kfp kfa kfk kfx kf1 kft kfe kls kmu kmt kbp cba cin cmu sfr thr pmi pce rme rab kbs fwk arn', 'pb pbi pdb pmp pip pmm pbm pim phm cbz cpz cpl cpr cma cmt cmb cmi cco csp tba pfr pfm teu pnm rba rmp rmu rsb pmu pms pmr rmd pdt dom kds kdx kdn kap kas kbh krt elc gob ssu zan zin bul sub pmd pm1 gma enc enb lmp rpm fon fas gir pov apm aim elm elf rem ski abk roe jap jas pds gpp gph gcu gtr rmi rmc cmc gsq pgd'],
+  lum: ['Espalda baja', 'pmu pms pmr pmd rmd pdt pm1 ptp gmb kbs rba rmp rtb sen sfr smp thr ssu hip sup elu ghd kdf elt gir rtz fla rem ksj kbp pmi rab fwk rmi rmc gpm', 'hac pen vsq pre pr1 prv prh hre zan zin bul bmp zmp gob kps sub kzb rsp rpu rmu pmm enb enc vik rme htb htp htm hpi crp kcr crm cde tab cri elc krt erp cbi kls khh rpo ski cci ccv kco kcz cin cba cbz abk jjk klf klt kfx gma gmp gpi gbu kns smc gsq gph cmc gcu pgd'],
+  cad: ['Cadera', 'ssu pms adu abd sen sfr smp hac pen vsq bel pre pr1 prv bul bmp kbu zan zin kzb zmp kps sub gob ksj pmu pmr gmb kbs htb elc krt erp elt kmt cbi tab kls kco cci ccv esc rem kbp thr cam smc gsq', 'ksq prh isw ext pmd rmd pm1 ptp pdt htm htp hpi kpg pgu psr pgl gmq mha mhe abp gir cft cfs cfr cfp ghd hre hip jjk kcz stp eli bic ccl abk sis khh crp crm cde cri kns gpm pgd'],
+  rod: ['Rodilla', 'sis kps ksj sfr sen hac pen vsq bel smp pre prv pr1 ext zan kzb bul bmp kbu zmp gob sub isw thr kns kbp jjk kcz kco cci ccv smc gsq', 'zin prh ksq ssu esc stp rem ccl abk kmt cam cft cfs cfr cfp ghd kfr crp rab mhe pms'],
+  tob: ['Tobillo', 'ksj kcz kbp kco jjk gpi gma gmp kgp gbu gpr cci ccv cam tib zan kzb sub sfr pm1 kps sis esc kmt', 'sen smp hac pen vsq gob bul bmp kbu zmp zin ksq ssu thr isw pre prv prh pr1 gse grt stp eli rem kns bel abk kbs smc gsq'],
+  cue: ['Cuello', 'enc enb emq rme rpm sen gmb pmi pmm khp kpi kpl kfk fwk kcr cde crm cbi arn kdf', 'phm phq phd vik smp zmp bmp elm elq elk elf pmu pms pmr rba rmp dom kds jap thr khh crp gph rmi rmc']
 };
 const HOY_M = Object.fromEntries(Object.entries(HOY_Z).map(([k, z]) => [k, {...Object.fromEntries(z[2].split(' ').map(i => [i, 1])), ...Object.fromEntries(z[1].split(' ').map(i => [i, 2]))}]));
 const HOY_FAV = {hom: 'lmp'}, HOY_NO = {fwk: 1}; /* preferido para cada zona · los que no tienen cambio parecido */
@@ -7649,7 +7681,8 @@ const hoyR5 = m => Math.max(5, Math.round(m / 5) * 5);
 const HOY_MAT = {man: ['Solo mancuernas', ['man', 'sue']], bfi: ['Barra de dominadas', ['bfi', 'par', 'sue']], nada: ['Sin material', ['sue']]};
 const HOY_DIF = new Set('khp kpi kpl kpn ktp kf1 kps kns kdf kmu klt klf kls kfa ksj kfx'.split(' ')), HOY_PRE = 'kfl kfp kfk kft kfe dom kds kdn kap kas kbu kzb ksq isw pgu kpg psr kgp pla bdg kpc cri elt krt elc'.split(' ');
 const HOY_ALT = {isq: ['pgu', 'kpg'], espalda: ['sup']}; /* sin material, lo más parecido para esos grupos */
-const hoyMatOk = (id, M) => !M || id === 'pla' || HOY_MAT[M][1].includes((exGet(id) || {}).eq);
+const HOY_BAN = new Set('pbm pim apm aim rsb cmi csp pfm pov cmb'.split(' ')); /* con mancuernas, pero hace falta un banco */
+const hoyMatOk = (id, M) => !M || id === 'pla' || (HOY_MAT[M][1].includes((exGet(id) || {}).eq) && !(M === 'man' && HOY_BAN.has(id)));
 /* molestias y material: se busca otro ejercicio de los mismos músculos que cargue poco la zona y se pueda hacer con lo que hay; si no lo hay, hoy se queda fuera */
 function hoyZona(L, Z, M = ''){
   const fuera = [], sinMat = [], usados = new Set(L.map(e => e.id)), O = []; if (!Z.length && !M) return {L, fuera, sinMat}; const pool = M ? LIB.filter(x => hoyMatOk(x.id, M) && !HOY_DIF.has(x.id)) : null;
@@ -7703,7 +7736,7 @@ function hoySheet(id){
     const lista = L => L.map(x => exName(x).replace(/ \(.*\)/, '')).join(', ');
     return {h: `<div class="shtt"><h2>Adaptar para hoy</h2><p class="muted small">${esc(r.n)}</p></div>${xBtn}`,
       b: `<section><h3>¿Cuánto tiempo tienes?</h3>${TT.length ? `<div class="chips wrap hoyt" role="group" aria-label="Tiempo"><button class="chip" data-a="hoyT" data-m="0" aria-pressed="${!s.T}">Normal</button>${TT.map(m => `<button class="chip" data-a="hoyT" data-m="${m}" aria-pressed="${s.T === m}">${m} min</button>`).join('')}</div>` : '<p class="note">Esta rutina ya es corta.</p>'}</section>
-      <section><h3>¿Con qué entrenas hoy?</h3><div class="chips wrap" role="group" aria-label="Material"><button class="chip" data-a="hoyM" data-m="" aria-pressed="${!s.M}">Mi gimnasio</button>${Object.entries(HOY_MAT).map(([k, m]) => `<button class="chip" data-a="hoyM" data-m="${k}" aria-pressed="${s.M === k}">${m[0]}</button>`).join('')}</div></section>
+      <section><h3>¿Con qué entrenas hoy?</h3><div class="chips wrap" role="group" aria-label="Material"><button class="chip" data-a="hoyM" data-m="" aria-pressed="${!s.M}">Mi gimnasio</button>${Object.entries(HOY_MAT).map(([k, m]) => `<button class="chip" data-a="hoyM" data-m="${k}" aria-pressed="${s.M === k}">${m[0]}</button>`).join('')}</div><div class="rlinks mesl"><button class="link" data-a="meAbre">Tengo otro material: monta un entreno con eso</button></div></section>
       <section><h3>¿Cómo vas de fuerzas?</h3><div class="chips wrap" role="group" aria-label="Fuerzas"><button class="chip" data-a="hoyF" data-f="" aria-pressed="${!s.F}">Bien</button><button class="chip" data-a="hoyF" data-f="1" aria-pressed="${!!s.F}">Voy cansado</button></div>${s.F ? `<p class="note">Día suave: menos series y un 10 % menos de peso. Acaba cada serie con 3 o 4 repeticiones en reserva. ${suaOn() ? `<b>Semana suave ${esc(suaTx())}.</b> <button class="link" data-a="suaNo">Quitarla</button>` : '<button class="link" data-a="suaSi">Hacer suave toda la semana</button>'}</p>` : ''}</section>
       <section><h3>¿Te molesta algo?</h3><div class="chips wrap" role="group" aria-label="Zonas con molestias">${Object.entries(HOY_Z).map(([k, z]) => `<button class="chip" data-a="hoyZ" data-z="${k}" aria-pressed="${s.Z.includes(k)}">${z[0]}</button>`).join('')}</div>${s.Z.length ? '<div class="hoya"><b>Solo para una molestia leve.</b> Si el dolor es fuerte, está hinchado, no puedes mover o apoyar la zona o no mejora en unos días, no la entrenes y ve al médico o al fisio. Si algo te duele al hacerlo, para.</div>' : ''}</section>
       <section><h3>${cambia ? 'Así queda' : 'Tu rutina'} · unos ${cambia ? P.m : P.m0} min</h3>${P.L.length ? `${P.L.map(fila).join('')}` : `<p class="empty">${s.M ? 'Con ese material no sale nada de esta rutina. Prueba con otra o con un programa para casa.' : 'Con esas molestias no queda ningún ejercicio de esta rutina. Hoy mejor descansa o elige otra.'}</p>`}
@@ -7723,7 +7756,7 @@ A.suaSi = () => suaPon(1); A.suaNo = () => suaPon(0);
 /* cuántas semanas seguidas lleva entrenando sin aflojar (para proponer una suave) */
 function suaSem(k = 1){ const en = i => wlist().filter(w => w.start >= repLun(i).getTime() && w.start < repLun(i - 1).getTime()); let n = 0; for (let i = k; i < k + 30; i++) { const L = en(i); if (L.length < 2 || L.filter(w => w.sua).length * 2 >= L.length) break; n++; } return n; }
 const hoyBtn = (id, c) => `<button class="${c}" data-a="hoyOpen" data-id="${esc(id)}">${ic('hoyr')}<span><b>Adaptar para hoy</b><small>${suaOn() ? `Semana suave ${esc(suaTx())}` : 'Tiempo, material, cansancio o molestias'}</small></span>${ic('right')}</button>`;
-SECTIONS.push({t: 'Semana suave o de descarga', k: 'semana suave descarga deload cansado cansancio fatiga recuperar descansar agotado', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); const o = SH.find(x => x.kind === 'hoy'); if (o) { o.st.F = 1; renderSheet(o); } }}, {t: 'Tengo poco tiempo: acortar la rutina de hoy', k: 'poco tiempo prisa corta recortar 30 minutos rapido adaptar hoy', ic: 'timer', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Hoy entreno fuera del gimnasio', k: 'casa viaje hotel mancuernas sin material barra dominadas parque vacaciones adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Me molesta algo: cambiar ejercicios hoy', k: 'dolor molestia lesion hombro codo muneca espalda lumbar cadera rodilla tobillo cuello adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }});
+SECTIONS.push({t: 'Semana suave o de descarga', k: 'semana suave descarga deload cansado cansancio fatiga recuperar descansar agotado', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); const o = SH.find(x => x.kind === 'hoy'); if (o) { o.st.F = 1; renderSheet(o); } }}, {t: 'Tengo poco tiempo: acortar la rutina de hoy', k: 'poco tiempo prisa corta recortar 30 minutos rapido adaptar hoy', ic: 'timer', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Hacer la rutina de hoy fuera del gimnasio', k: 'casa viaje hotel mancuernas sin material barra dominadas parque vacaciones adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Me molesta algo: cambiar ejercicios hoy', k: 'dolor molestia lesion hombro codo muneca espalda lumbar cadera rodilla tobillo cuello adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }});
 
 /* ===== fotos de progreso: cámara con la foto anterior de fondo, fecha de las antiguas y antes/después para compartir =====
    Nada sale del móvil salvo que se pulse «Compartir». */
@@ -8255,6 +8288,202 @@ A.srYa = (t, ev, o) => {
   renderSheet(o); const b = $(`[data-a="srYa"][data-id="${CSS.escape(id)}"]`, o.el); if (b) b.focus({preventScroll: true});
 };
 
+/* ===== entreno a medida con lo que tengas =====
+   Todo se calcula aquí, en el móvil: sin internet, sin cuenta y sin inteligencia artificial.
+   1) qué ejercicios se pueden hacer con ese material · 2) uno o dos por zona, por orden de importancia, hasta llenar el tiempo
+   3) con tus kilos y tu fuerza se calcula cuántas repeticiones te salen; si pesa poco, se cambia el ritmo o el ejercicio. */
+IC.casa = '<path d="M3.5 11 12 4l8.5 7M6 9.4V20h12V9.4M10 20v-5.5h4V20"/>'; IC.maleta = '<rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M9 8v12M15 8v12"/>'; IC.parque = '<path d="M4 20V6h16v14M4 9.5h16M8 6V3.5M16 6V3.5"/>'; IC.nadam = '<circle cx="12" cy="5" r="2.2"/><path d="M5 9.5h14M12 9.5V14M12 14l-3.5 6.5M12 14l3.5 6.5"/>'; IC.banco = '<path d="M3 10.5h18v3H3zM6 13.5V19M18 13.5V19"/>'; IC.goma = '<path d="M5 5c0 5 2.5 5 2.5 9S5 19 5 19M19 5c0 5-2.5 5-2.5 9s2.5 5 2.5 5M5 5h0M7.5 14c3-1.6 6-1.6 9 0"/>'; IC.mochi = '<path d="M6 20.5V11a6 6 0 0 1 12 0v9.5zM9.5 5.6V4.5a2.5 2.5 0 0 1 5 0v1.1M9 14h6v6.500H9zM9 10.500h6"/>'; IC.silla = '<path d="M7 3.500V13h10v7.500M7 13v7.500M7 8.500h0"/>';
+const ME_MAT = {man: ['Mancuernas', 'dumb'], ban: ['Banco', 'banco'], gom: ['Goma elástica', 'goma'], moc: ['Mochila', 'mochi'], bfi: ['Barra de dominadas', 'parque'], sil: ['Silla firme', 'silla'], rus: ['Pesa rusa', 'rusa'], bar: ['Barra y discos', 'dumb'], pal: ['Paralelas', 'parque'], cue: ['Comba', 'gira']};
+/* de partida, lo que suele haber en cada sitio */
+const ME_SIT = [['casa', 'En casa', 'casa', {man: [10], par: 1, sil: 1}], ['hotel', 'De viaje', 'maleta', {sil: 1, moc: 8}], ['gym', 'Gimnasio de hotel', 'dumb', {man: [20], reg: 1, par: 1, ban: 1, inc: 1, sil: 1}], ['parque', 'Parque', 'parque', {bfi: 1, pal: 1, sil: 1, cal: 1}], ['nada', 'Sin nada', 'nadam', {}]];
+const ME_F = [['todo', 'Todo el cuerpo'], ['sup', 'Tren superior'], ['inf', 'Pierna y glúteo'], ['emp', 'Empuje'], ['tir', 'Tirón'], ['abd', 'Abdomen']];
+/* id: movimientos que cubre · lo bueno que es (0-10) · material (/ = o) · s salta, d difícil, b con tu cuerpo, i de un músculo solo */
+const ME = {}; for (const l of `pbm ph,ph2 9 man+ban|pb ph 9 bar+ban+sop|pim ph,ph2 8.3 man+inc|pds ph,ph2 7.6 man|fon ph,ph2 8 pal b|gpp ph,ph2 6.6 gom|kfl ph,ph2 7 - b|kfp ph,ph2 6.6 sil/ban b|kfa ph 6 - bd|kfr ph,ph2 5.2 - b|kfi ph,ph2 4.8 sil/ban b|apm ph2,ph 7.2 man+ban i|aim ph2,ph 7.2 man+inc i|pov ph2,tv 6 man+ban i
+rmu th 9 man+ban/man+sil|rsb th 8.6 man+inc|rmi th,tv 8 man|rba th 8.6 bar|rmc th,tv 7 moc|grs th,tv 8 gom|kap th 7.8 pal b|kas th,tv,bi 7.6 pal b|dom tv 9 bfi b|kds tv,bi 9 bfi b|kdn tv 8 bfi b|kdg tv 8.2 bfi+gom b|kdx tv 7.6 bfi+sil b|sup th,tv 2.5 - b
+phm pv 9 man|arn pv 8 man|pmi pv 9 bar|gph pv 7.6 gom|kfk pv 6.8 - b|elm lat 9 man i|gla lat 7.6 gom i|elf lat 4.5 man i|paj pd 8.6 man i|gab pd 8.6 gom i
+cma bi 8.6 man i|cmt bi 8.3 man i|cmi bi 8.5 man+inc i|cco bi 7.6 man+sil/man+ban i|cba bi 8.6 bar i|gcu bi 7.8 gom i|cmc bi 6.8 moc i
+pfm tri 8 man+ban i|pnm tri 8.3 man i|teu tri 8 man i|ptr tri 6.6 man i|gtr tri 7.8 gom i|kft tri 7 - b|kfe tri 7.2 sil/ban b|pce tri 8 bar+ban+sop|pfr tri 8 bar+ban i
+gob sq 8.6 man/rus|sen sq 9 bar+sop|sfr sq 7 bar+sop|gsq sq 7.2 gom|smc sq 7.6 moc|thr sq 6.2 man|ssu sq,gl 7 rus/man|ksq sq 5.4 - b|ksj sq 4.6 - bs|isw sq 3.6 - b
+bul lu,sq 9 man+sil/man+ban|zin lu,sq 8.6 man|zan lu,sq 8.4 man|sub lu 7.6 man+sil|kbu lu,sq 7.6 sil/ban b|kzb lu,sq 6.6 - b|kps lu 5.5 - bd
+pmd hp 9 man|pmr hp 9 bar|pmu hp 8.6 bar|pm1 hp 8 man/rus|kbs hp 7.6 rus|gpm hp 7.6 gom|pgu hp,gl 6.2 - b|kpg hp,gl 5.4 - b|pgd gl,hp 7.6 man/rus|htb gl 9 bar+ban|psr gl 5 - b
+gma gem 8 man i|kgp gem 7.6 - b
+pla co 7.6 - b|kpc co 7.2 - b|bdg co 7 - b|cri co 7 - b|khh co 7 - b|cbi co 6.6 - b|kcr co 6.2 - b|elt co 7 - b|gir co 6.2 - b|krt co 8 bfi b|elc co 8.3 bfi b|kmt co,ca 6.4 - b
+kcz ca 8 cue s|kbp ca 7 - bs|jjk ca 6.5 - bs|kco ca 7 cal`.split(/[|\n]/)) { const [id, p, q, r, f = ''] = l.trim().split(' '); ME[id] = {p: p.split(','), q: +q, r: r === '-' ? [[]] : r.split('/').map(x => x.split('+')), s: f.includes('s'), d: f.includes('d'), b: f.includes('b'), i: f.includes('i')}; }
+/* orden de los movimientos en cada día: primero lo que más músculo mueve */
+const ME_O = {todo: ['sq ph th hp pv bi tri co lat gem pd gl', 'lu tv pv hp ph tri bi co pd gem th lat', 'hp ph2 tv sq lat bi tri co gem pd gl'], sup: ['ph th pv tv lat bi tri pd ph2 co', 'tv ph2 th pv pd tri bi lat ph co'], inf: ['sq hp lu gl gem co hp sq gem', 'lu hp sq gl gem co lu hp gem'], emp: ['ph pv ph2 tri lat ph tri co', 'pv ph lat tri ph2 co tri'], tir: ['th tv pd bi hp th bi co', 'tv th bi pd bi hp co'], abd: ['co co co co ca co']};
+const ME_G = {pecho: ['ph', 'ph2', 'ph'], espalda: ['th', 'tv', 'th'], hombro: ['pv', 'lat', 'pd'], biceps: ['bi', 'bi'], triceps: ['tri', 'tri'], cuad: ['sq', 'lu', 'sq'], isq: ['hp', 'gl', 'hp'], gemelo: ['gem'], core: ['co', 'co'], cardio: ['ca']};
+const ME_N = {ph: 'pecho', ph2: 'pecho', th: 'espalda', tv: 'espalda', pv: 'hombro', lat: 'hombro', pd: 'hombro', bi: 'bíceps', tri: 'tríceps', sq: 'pierna', lu: 'pierna', hp: 'femoral', gl: 'glúteo', gem: 'gemelo', co: 'abdomen', ca: 'cardio'};
+const meOk = (id, M) => (ME[id] ? ME[id].r : []).find(a => a.every(k => k === 'ban' ? M.ban || M.inc : k === 'inc' ? M.ban && M.inc : k === 'sop' ? M.bar && M.sop : Array.isArray(M[k]) ? M[k].length : M[k])) || null;
+/* kilos que se pueden poner con cada cosa */
+const meSube = (a, b, i) => { const L = []; for (let k = a; k <= b + .01; k += i) L.push(Math.round(k * 10) / 10); return L; };
+const meKgs = (k, M) => k === 'man' ? (M.reg ? meSube(2, Math.max(2, ...(M.man || [])), 2) : M.man || []) : k === 'rus' ? M.rus || [] : k === 'gom' ? M.gom || [] : k === 'moc' ? [M.moc] : k === 'bar' ? meSube(Math.min(10, M.bar), M.bar, 2.5) : [];
+/* ----- tu fuerza: por lo que has hecho o, si no hay datos, la de alguien que empieza ----- */
+const ME_RK = {pds: ['dbbench', .92], rmi: ['dbrow', .8], smc: ['goblet', .95], rmc: ['bbrow', .75], cmc: ['bbcurl', .85], pgd: ['hipthrust', .5], thr: ['dbohp', .95], gma: ['calfmach', .4], pnm: ['dbtriext', 1]};
+function meNivel(gs, R){
+  let s = 0, p = 0; const pon = (g, w) => { for (const q of ((R.groups.find(y => y.g === g) || {}).list || []).filter(y => !y.sk)) { const z = q.w * w; s += rkZde(q.L) * z; p += z; } };
+  for (const g in gs) pon(g, gs[g]); if (p >= .5) return Math.min(1.4, s / p) - .1; for (const y of R.groups) if (!y.sk) pon(y.g, .4); return p >= .5 ? Math.min(1.2, s / p) - .35 : OB.niv === 0 || !wlist().length ? -1.1 : -.7;
+}
+/* repeticiones que podrías hacer con ese peso (null = no se puede saber) */
+function meReps(id, kg, C){
+  const t = exType(id), x = exGet(id), m = RK_MAP[id] || ME_RK[id]; if (t === 't') return null; const k = id; let v = C.v[k];
+  if (v === undefined) { v = null; const H = coHist(id, t).slice(0, 5).filter(a => Date.now() - a.f < 200 * 864e5);
+    if (t === 'w' && H.length) v = {max: Math.max(...H.map(a => a.e))}; else if (t === 'bw' && H.length) v = {r: Math.max(...H.map(a => Math.max(...a.r) + a.kg / (C.bw * .65) * 30))};
+    else if (m) { const [key, f = 1] = m, T = rkThr(key, C.bw, C.fem), e = rkEn(T, meNivel(m[3] || {[x.g]: 1}, C.R)); v = t === 'w' ? RK_REPS[key] ? null : {max: e * f / ladoX(id)} : {r: RK_REPS[key] ? 30 * (e / f - 1) : 30 * (e / (f * C.bw) - 1)}; }
+    C.v[k] = v; }
+  return !v ? null : v.max ? 30 * (v.max / kg - 1) : v.r;
+}
+const ME_B = [[3, 6], [5, 8], [6, 10], [8, 12], [10, 15], [12, 18], [15, 20], [20, 30]], ME_CO = {kcr: '15-20', cbi: '16-24', gir: '16-24', elt: '10-15', cri: '10-15', bdg: '10-12', krt: '8-12', elc: '6-10', kmt: '30-40', pla: '30-45', kpc: '20-30', khh: '20-30', isw: '30-45', kgp: '12-20', kpg: '15-25', pgu: '10-15', psr: '15-20', kbu: '10-15', kzb: '12-20', sup: '12-15', jjk: '40', kbp: '8-12', kcz: '5', kco: '10', ksj: '8-12', kbs: '12-20'};
+/* el rango más alto que se puede acabar */
+const meRango = r => ME_B.filter(q => q[1] <= r - .5).pop() || ME_B[0];
+/* peso y repeticiones para un ejercicio con lo que hay */
+function meCarga(id, M, C){
+  const a = meOk(id, M), t = exType(id), k = a.find(x => ['man', 'rus', 'gom', 'moc', 'bar'].includes(x)), I = ME[id].i;
+  if (!k || t !== 'w') { const r = meReps(id, 0, C); if (r == null || ME_CO[id] && id !== 'ksq') return {reps: ME_CO[id] || '10-15', R: null}; if (r < 4) return {R: r, no: 1}; const b = meRango(r); return {reps: b.join('-'), R: r, ...(r > 32 ? {lig: 1} : {})}; }
+  const L = meKgs(k, M).filter(x => x > 0).sort((x, y) => x - y); if (!L.length) return {no: 1}; const P = ME[id].p[0];
+  if (k === 'gom') { const g = ['sq', 'hp', 'th', 'ph', 'gl'].includes(P) ? L.length - 1 : ['pv', 'tri'].includes(P) ? (L.length - 1) / 2 | 0 : 0; return {kg: L[g], reps: I ? '15-20' : '12-20', R: null, ks: L}; }
+  const ob = I ? 17 : 13, Q = L.map(kg => ({kg, R: meReps(id, kg, C)})); if (Q[0].R == null) return {kg: I ? L[0] : L[L.length - 1], reps: ME_CO[id] || (I ? '12-15' : '10-15'), R: null, ks: L};
+  const O = Q.filter(q => q.R >= 4.8).sort((x, y) => Math.abs(Math.log(x.R / ob)) - Math.abs(Math.log(y.R / ob)))[0]; if (!O) return {kg: L[0], R: Q[0].R, no: 1};
+  if (O.R > 30) return {kg: O.kg, reps: O.R > 48 ? '20-30' : '15-25', R: O.R, lig: 1, ks: L}; const b = meRango(O.R); return {kg: O.kg, reps: b.join('-'), R: O.R, ks: L};
+}
+/* azar con semilla: «Otra versión» cambia el entreno, y el mismo número da siempre el mismo */
+const meAzar = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
+const meCtx = () => { const R = coRk(), fem = rkFem(), bw = R.nobw ? fem ? 60 : 75 : R.bw; return {R: R.nobw ? {groups: []} : R, fem, bw, v: {}, mios: enUso()}; };
+/* candidatos para un movimiento, del mejor al peor */
+function meCand(p, s, C, usados, antes){
+  const O = []; for (const id in ME) {
+    const e = ME[id]; if (!e.p.includes(p) || usados.has(id) || !exGet(id) || !meOk(id, s.M) || (e.s && s.q)) continue; const mol = hoyN(id, s.Z); if (mol > 1) continue; if (e.d && !C.mios.has(id)) continue;
+    const c = meCarga(id, s.M, C); if (c.no) continue; const uno = !s.M.par && ME[id].r.some(a => a.includes('man')) && meOk(id, s.M).includes('man') && !ME_U.has(id), R = c.R;
+    const q = e.q - e.p.indexOf(p) * .9 + (c.kg ? .6 : 0) + (R == null ? 0 : R < 8 ? (e.i ? -2.4 : -.8) : R <= 22 ? 2.6 : R <= 30 ? 1 : R <= 45 ? -1.2 : -2.6) + (C.mios.has(id) ? .7 : 0) - mol * 3 - (uno ? 1.1 : 0) - (antes.has(id) ? 2.2 : 0) + (isCalM() && e.b ? 1 : 0) - (e.b && R == null && ['sq', 'lu', 'hp', 'gl', 'gem'].includes(p) && (s.M.man || s.M.rus || s.M.bar) ? 2.4 : 0) + meAzar(id + s.v) * (s.v ? 2.6 : .3);
+    O.push({id, q, c, uno});
+  }
+  return O.sort((a, b) => b.q - a.q);
+}
+/* los que se hacen igual con una sola mancuerna */
+const ME_U = new Set('rmu cco teu pnm ptr gob pm1 pgd ssu pov kbs'.split(' ')), ME_PI = new Set('zan zin bul sub pmd gma thr'.split(' '));
+function meNota(x, M){
+  const N = [], a = meOk(x.id, M) || []; if (x.uno) N.push(ME_PI.has(x.id) ? 'coge la mancuerna con las dos manos' : 'con una sola: un brazo y luego el otro');
+  if (a.includes('sil')) N.push(['kfe', 'kfp', 'kbu', 'bul', 'sub', 'kfi'].includes(x.id) ? 'con una silla firme, contra la pared' : x.id === 'rmu' ? 'apoya la mano en una silla firme' : x.id === 'kdx' ? 'sube con ayuda de la silla' : 'sentado en una silla'); else if (!M.ban && ['phm', 'arn', 'pnm'].includes(x.id)) N.push('de pie, con el abdomen firme');
+  if (x.c.lig) N.push(exType(x.id) === 'w' ? 'pesa poco: baja en 4 segundos' : 'te sobra fuerza: baja en 4 segundos'); return N;
+}
+const meDesc = (p, id, T) => { const e = ME[id]; return p === 'co' || p === 'gem' ? 45 : p === 'ca' ? 60 : e.i ? 60 : T <= 20 ? 60 : T <= 30 ? 75 : ['sq', 'hp', 'lu', 'ph', 'th', 'tv'].includes(p) ? 90 : 75; };
+/* parejas sin descanso cuando hay poco tiempo: dos ejercicios seguidos que no comparten músculo */
+function mePares(L){ for (const e of L) delete e.sn; for (let i = 0; i + 1 < L.length; i++) { const a = exMus(L[i].id), b = exMus(L[i + 1].id), A = [...a.p, ...a.s]; if (exType(L[i].id) === 'c' || exType(L[i + 1].id) === 'c' || b.p.some(m => A.includes(m)) || a.p.some(m => b.s.includes(m))) continue; L[i].sn = 1; i++; } return L; }
+const meDur = L => hoyMin(L);
+/* un día: movimientos por orden hasta llenar el tiempo */
+function meDia(s, C, P, antes, d){
+  const L = [], us = new Set(), T = s.T, tope = T <= 15 ? 4 : T <= 20 ? 5 : T <= 30 ? 6 : T <= 45 ? 8 : 10, S0 = T <= 15 ? 2 : 3, falta = [], st = {...s, v: s.v ? `${s.v}-${d}` : ''}, par = T <= 30 && s.F !== 'abd';
+  const pon = (p, n) => { const Q = meCand(p, st, C, us, antes)[0]; if (!Q) return 0; const t = exType(Q.id), e = {id: Q.id, p, sets: t === 'c' ? 1 : n, reps: Q.c.reps, rest: meDesc(p, Q.id, T), ...(Q.c.kg ? {kg: Q.c.kg, ks: Q.c.ks} : {}), c: Q.c, uno: Q.uno}; L.push(e); if (meDur(par ? mePares(L.map(q => ({...q}))) : L) > T + 1.5 && L.length > 2) { L.pop(); return -1; } us.add(Q.id); return 1; };
+  for (const p of P) { if (L.length >= tope) break; if (p === 'co' && T >= 30 && L.filter(e => e.p !== 'co').length < 4 && s.F !== 'abd') continue; const r = pon(p, S0); if (!r && !falta.includes(ME_N[p]) && !L.some(e => ME_N[e.p] === ME_N[p])) falta.push(ME_N[p]); if (r < 0) break; }
+  /* si ha quedado algo de sitio: una zona más o una serie más en los primeros */
+  if (L.length < tope) for (const p of P) { if (L.length >= tope) break; if (!L.some(e => e.p === p)) pon(p, 2); }
+  L.sort((a, b) => (a.p === 'ca' ? 2 : a.p === 'co' && s.F !== 'abd' ? 1 : 0) - (b.p === 'ca' ? 2 : b.p === 'co' && s.F !== 'abd' ? 1 : 0)); if (par) mePares(L);
+  for (let v = 0; v < 2; v++) for (const e of L) if (exType(e.id) !== 'c' && e.sets < 4 && e.id !== 'sup' && meDur(L) < T - 2) { e.sets++; if (e.sn) { const n = L[L.indexOf(e) + 1]; if (n && n.sets < e.sets) n.sets = e.sets; } if (meDur(L) > T + 1.5) { e.sets--; if (e.sn) L[L.indexOf(e) + 1].sets = e.sets; } }
+  return {L, falta: falta.filter(z => !L.some(e => ME_N[e.p] === z))};
+}
+const meToca = () => { const r = nextRoutine(); if (!r) return null; const n = {}, P = []; for (const e of r.ex) { const x = exGet(e.id), g = x && ME_G[x.g]; if (!g) continue; const k = n[x.g] = (n[x.g] || 0) + 1; if (k <= g.length) P.push(g[k - 1]); } return P.length ? {r, P} : null; };
+/* el plan entero: uno o varios días */
+function mePlan(s){
+  const C = meCtx(), antes = new Set(), D = [], n = Math.max(1, s.D), t = s.F === 'toca' ? meToca() : null, F = t ? 'toca' : s.F === 'toca' ? 'todo' : s.F;
+  for (let d = 0; d < n; d++) { let f = F, k = d; if (n === 4 && F === 'todo') { f = d % 2 ? 'inf' : 'sup'; k = d >> 1; } const O = t ? [t.P.join(' ')] : ME_O[f], x = meDia({...s, F: f}, C, O[k % O.length].split(' '), antes, d); for (const e of x.L) antes.add(e.id); D.push({...x, f}); }
+  return {D, C};
+}
+const ME_LS = 'novalift-medida', meLimpia = M => { const o = {}; if (!M || typeof M !== 'object') return o; for (const k of ['man', 'rus', 'gom']) if (Array.isArray(M[k])) { const L = [...new Set(M[k].map(Number).filter(x => x > 0 && x <= 100))].sort((a, b) => a - b).slice(0, 12); if (L.length) o[k] = L; } for (const k of ['par', 'reg', 'ban', 'inc', 'sop', 'bfi', 'pal', 'sil', 'cue', 'cal']) if (M[k]) o[k] = 1; for (const [k, x] of [['moc', 40], ['bar', 300]]) if (+M[k] > 0) o[k] = clamp(+M[k], 1, x); return o; };
+const meSit = () => (S.sit || []).filter(x => x && x.id && x.n).map(x => ({id: x.id, n: String(x.n), M: meLimpia(x.M)}));
+const meLee = () => { try { const j = JSON.parse(lsg(ME_LS) || 'null'); if (j && j.M) return {k: String(j.k || ''), M: meLimpia(j.M), T: [15, 20, 30, 45, 60].includes(j.T) ? j.T : 30, F: j.F === 'toca' || ME_F.some(f => f[0] === j.F) ? j.F : 'todo', D: clamp(+j.D || 1, 1, 4), q: j.q ? 1 : 0}; } catch (e) { /* de cero */ } return null; };
+const meGuarda = s => lss(ME_LS, JSON.stringify({k: s.k, M: s.M, T: s.T, F: s.F, D: s.D, q: s.q}));
+/* «5, 10 y 15» o «5,10,15» son tres pesos; «2,5» es uno */
+const meNums = t => { const L = []; for (let x of String(t || '').split(/[\s;/yYe]+/)) { x = x.replace(/^[,.]+|[,.]+$/g, ''); if (!x) continue; const m = x.split(','); if (m.length === 2 && /^(5|25|75)$/.test(m[1])) L.push(num(m.join('.'))); else for (const a of m) L.push(parseFloat(a)); } return [...new Set(L.filter(x => x > 0 && x <= 100))].sort((a, b) => a - b); };
+const meTxt = L => (L || []).map(x => String(x).replace('.', ',')).join(', ');
+const meGom = [[8, 'Suave'], [15, 'Media'], [25, 'Fuerte']];
+const meKgTx = e => { const x = (exGet(e.id) || {}).eq; return x === 'gom' ? `goma ${((meGom.find(g => g[0] === e.kg) || [])[1] || `de ${n1(e.kg)} kg`).toLowerCase()}` : x === 'moc' ? `mochila de ${n1(e.kg)} kg` : `${n1(e.kg)} kg`; };
+const meNom = s => { const x = meSit().find(q => q.id === s.k) || (z => z && {n: z[1]})(ME_SIT.find(q => q[0] === s.k)); return x ? TR(x.n) : TR('Con poco material'); };
+/* ----- pantalla 1: qué tienes ----- */
+function meSheet(){
+  if (LIVE.w) { toast('Ya tienes un entreno en curso'); return; } const u = meLee(), s = u || {k: 'casa', M: clone(ME_SIT[0][3]), T: 30, F: 'todo', D: 1, q: 0};
+  openSheet({kind: 'med1', cls: 'tall', st: {...s, Z: hoyLee(), v: 0, mas: 0, tx: {man: meTxt(s.M.man), rus: meTxt(s.M.rus)}}, render: meRender});
+}
+const meChip = (a, k, on, l, i = '') => `<button class="chip" data-a="${a}" data-k="${k}" aria-pressed="${!!on}">${i ? ic(i) : ''}${esc(l)}</button>`;
+function meDetalle(s){
+  const M = s.M, O = [], kg = (k, l, n) => `<label class="f">${l}<input class="in" inputmode="decimal" data-f="meKg" data-k="${k}" value="${esc(s.tx[k] == null ? '' : s.tx[k])}" placeholder="10" autocomplete="off" enterkeyhint="done"><small class="muted">${n}</small></label>`;
+  if (M.man) O.push(`<div class="medc"><b>Mancuernas</b><div class="seg3 mes2" role="group" aria-label="Cuántas mancuernas">${[[1, 'Un par'], [0, 'Solo una']].map(([v, l]) => `<button data-a="mePar" data-v="${v}" aria-pressed="${!!M.par === !!v}" aria-selected="${!!M.par === !!v}">${l}</button>`).join('')}</div>${kg('man', M.reg ? '¿Hasta cuántos kilos llegan?' : '¿De cuántos kilos es cada una?', M.reg ? 'El peso máximo de cada mancuerna.' : 'Si tienes varios pesos, sepáralos con comas: 5, 10, 15.')}<label class="row med"><span>Se les puede cambiar el peso</span><input type="checkbox" data-f="meSw" data-k="reg"${M.reg ? ' checked' : ''}></label></div>`);
+  if (M.ban) O.push(`<div class="medc"><label class="row med"><span><b>El banco se inclina</b></span><input type="checkbox" data-f="meSw" data-k="inc"${M.inc ? ' checked' : ''}></label></div>`);
+  if (M.gom) O.push(`<div class="medc"><b>Goma elástica</b><div class="chips wrap" role="group" aria-label="Dureza de la goma">${meGom.map(([v, l]) => `<button class="chip" data-a="meGo" data-v="${v}" aria-pressed="${M.gom.includes(v)}">${l}</button>`).join('')}</div><small class="muted">Marca todas las que tengas. Mejor larga o con asas: las cortas de tobillo no valen.</small></div>`);
+  if (M.moc) O.push(`<div class="medc"><b>Mochila cargada</b><div class="gust me"><button class="sb" data-a="meMo" data-d="-1" aria-label="Un kilo menos">−</button><span><b>${n0(M.moc)}</b><small>kg</small></span><button class="sb" data-a="meMo" data-d="1" aria-label="Un kilo más">+</button></div><small class="muted">Con botellas de agua o libros: 1 litro es 1 kilo. Mira que las asas aguanten.</small></div>`);
+  if (M.rus) O.push(`<div class="medc"><b>Pesa rusa</b>${kg('rus', '¿De cuántos kilos?', 'Si tienes varias, sepáralas con comas: 8, 16.')}</div>`);
+  if (M.bar) O.push(`<div class="medc"><b>Barra y discos</b><label class="f">Kilos en total, con la barra<input class="in" inputmode="decimal" data-f="meBar" value="${esc(ins(M.bar))}" autocomplete="off"></label><label class="row med"><span>Tengo soportes para la barra<small class="muted">Sin ellos no te propongo press de banca ni sentadilla con barra.</small></span><input type="checkbox" data-f="meSw" data-k="sop"${M.sop ? ' checked' : ''}></label></div>`);
+  return O.length ? `<div class="medd">${O.join('')}</div>` : '';
+}
+function meRender(o){
+  const s = o.st, L = meSit(), t = meToca(), mio = L.find(x => x.id === s.k), cam = mio && JSON.stringify(meLimpia(mio.M)) !== JSON.stringify(meLimpia(s.M)), ms = Object.keys(ME_MAT).filter(k => k !== 'cal');
+  return {h: `<div class="shtt"><h2>Entreno con lo que tengas</h2><p class="muted small">En casa, de viaje o con poco material</p></div>${xBtn}`,
+    b: `<section><h3>¿Dónde estás?</h3><div class="chips wrap" role="group" aria-label="Sitio">${L.map(x => meChip('meSi', x.id, s.k === x.id, x.n, 'casa')).join('')}${ME_SIT.map(x => meChip('meSi', x[0], s.k === x[0], x[1], x[2])).join('')}</div></section>
+    <section><h3>¿Qué tienes a mano?</h3><div class="chips wrap" role="group" aria-label="Material">${ms.map(k => meChip('meMa', k, s.M[k], ME_MAT[k][0])).join('')}</div>${meDetalle(s)}
+    <div class="rlinks mesl">${mio ? `${cam ? `<button class="link" data-a="meGuar">Guardar los cambios en ${esc(mio.n)}</button>` : ''}<button class="link" data-a="meBor">Borrar este sitio</button>` : '<button class="link" data-a="meNue">Guardar este material para otro día</button>'}</div></section>
+    <section><h3>¿Cuánto tiempo tienes?</h3><div class="chips wrap hoyt" role="group" aria-label="Tiempo">${[15, 20, 30, 45, 60].map(m => meChip('meT', m, s.T === m, `${m} min`)).join('')}</div></section>
+    <section><h3>¿Qué quieres entrenar?</h3><div class="chips wrap" role="group" aria-label="Zona">${ME_F.map(([k, l]) => meChip('meF', k, s.F === k || (k === 'todo' && s.F === 'toca' && !t), l)).join('')}${t ? meChip('meF', 'toca', s.F === 'toca', 'Lo que me toca') : ''}</div>${t && s.F === 'toca' ? `<p class="note">Los músculos de «${esc(TR(t.r.n))}», con lo que tienes.</p>` : ''}</section>
+    <section><h3>¿Para cuántos días?</h3><div class="chips wrap" role="group" aria-label="Días">${[[1, 'Solo hoy'], [2, '2 días'], [3, '3 días'], [4, '4 días']].map(([v, l]) => meChip('meD', v, s.D === v, l)).join('')}</div>${s.D > 1 ? `<p class="note">${s.D === 4 && s.F === 'todo' ? 'Dos días de tren superior y dos de pierna.' : 'Un entreno distinto para cada día. Deja al menos uno de descanso entre medias.'}</p>` : ''}</section>
+    ${s.mas || s.q || s.Z.length ? `<section><h3>Más cosas</h3><label class="row med"><span>Sin saltos ni ruido<small class="muted">Para no molestar a los de abajo</small></span><input type="checkbox" data-f="meQ"${s.q ? ' checked' : ''}></label><p class="melb">¿Te molesta algo?</p><div class="chips wrap" role="group" aria-label="Zonas con molestias">${Object.entries(HOY_Z).map(([k, z]) => meChip('meZ', k, s.Z.includes(k), z[0])).join('')}</div>${s.Z.length ? '<div class="hoya"><b>Solo para una molestia leve.</b> Si el dolor es fuerte, está hinchado, no puedes mover o apoyar la zona o no mejora en unos días, no la entrenes y ve al médico o al fisio. Si algo te duele al hacerlo, para.</div>' : ''}</section>` : '<div class="rlinks"><button class="link" data-a="meMas">Sin ruido, o me molesta algo</button></div>'}`,
+    f: `<button class="btn acc" data-a="meGo1">Montar mi entreno</button>`};
+}
+/* al volver a pintar, la lista no salta */
+const mePin = o => { const b = $('.shb', o.el), y = b ? b.scrollTop : 0; renderSheet(o); const c = $('.shb', o.el); if (c) c.scrollTop = y; };
+A.meSi = (t, ev, o) => { const s = o.st, k = t.dataset.k, x = meSit().find(q => q.id === k) || (z => z && {M: z[3]})(ME_SIT.find(q => q[0] === k)); if (!x) return; s.k = k; s.M = clone(x.M); s.tx = {man: meTxt(s.M.man), rus: meTxt(s.M.rus)}; mePin(o); };
+A.meMa = (t, ev, o) => { const s = o.st, k = t.dataset.k, M = s.M; if (M[k]) { delete M[k]; if (k === 'man') { delete M.par; delete M.reg; } if (k === 'ban') delete M.inc; if (k === 'bar') delete M.sop; } else { M[k] = k === 'man' ? [10] : k === 'rus' ? [12] : k === 'gom' ? [15] : k === 'moc' ? 8 : k === 'bar' ? 40 : 1; if (k === 'man') M.par = 1; if (k === 'man' || k === 'rus') s.tx[k] = meTxt(M[k]); } mePin(o); };
+A.mePar = (t, ev, o) => { if (+t.dataset.v) o.st.M.par = 1; else delete o.st.M.par; mePin(o); };
+A.meGo = (t, ev, o) => { const M = o.st.M, v = +t.dataset.v, L = M.gom.includes(v) ? M.gom.filter(x => x !== v) : [...M.gom, v].sort((a, b) => a - b); if (L.length) M.gom = L; else delete M.gom; mePin(o); };
+A.meMo = (t, ev, o) => { o.st.M.moc = clamp((+o.st.M.moc || 8) + +t.dataset.d, 1, 40); mePin(o); };
+FI.meKg = (t, ev, o) => { const k = t.dataset.k, L = meNums(t.value); o.st.tx[k] = t.value; o.st.M[k] = L; };
+FI.meBar = (t, ev, o) => { const v = num(t.value); o.st.M.bar = v > 0 ? Math.min(300, v) : .1; };
+FC.meSw = (t, ev, o) => { const k = t.dataset.k; if (t.checked) o.st.M[k] = 1; else delete o.st.M[k]; mePin(o); };
+FC.meQ = (t, ev, o) => { o.st.q = t.checked ? 1 : 0; };
+A.meT = (t, ev, o) => { o.st.T = +t.dataset.k; mePin(o); }; A.meF = (t, ev, o) => { o.st.F = t.dataset.k; mePin(o); }; A.meD = (t, ev, o) => { o.st.D = +t.dataset.k; mePin(o); }; A.meMas = (t, ev, o) => { o.st.mas = 1; mePin(o); };
+A.meZ = (t, ev, o) => { const z = t.dataset.k, Z = o.st.Z; o.st.Z = Z.includes(z) ? Z.filter(x => x !== z) : [...Z, z]; o.st.mas = 1; lss(HOY_LS, o.st.Z.length ? JSON.stringify({z: o.st.Z, t: Date.now()}) : ''); mePin(o); };
+/* sitios guardados */
+A.meNue = (t, ev, o) => { const n = ME_SIT.find(x => x[0] === o.st.k); openSheet({kind: 'mesi', cls: 'narrow', st: {o, n: n && n[0] === 'casa' ? TR('Mi casa') : ''}, render: q => ({h: `<h2>Guardar este material</h2>${xBtn}`, b: `<label class="f">¿Cómo lo llamas?<input class="in" data-f="meNo" value="${esc(q.st.n)}" maxlength="24" placeholder="Ej.: Casa del pueblo" autocomplete="off"></label><p class="note">La próxima vez lo eliges con un toque, con sus kilos.</p>`, f: '<button class="btn pri" data-a="meNoOk">Guardar</button>'})}); };
+FI.meNo = (t, ev, o) => { o.st.n = t.value; };
+A.meNoOk = (t, ev, q) => { const n = q.st.n.replace(/[<>]/g, '').trim().slice(0, 24); if (!n) { toast('Ponle un nombre'); return; } const s = q.st.o.st, x = {id: 's' + uid(), n, M: meLimpia(s.M)}; S.sit = [...(S.sit || []).slice(-11), x]; s.k = x.id; touchS(); closeSheet(q); mePin(q.st.o); toast('Guardado'); };
+A.meGuar = (t, ev, o) => { const x = S.sit.find(q => q.id === o.st.k); if (x) { x.M = meLimpia(o.st.M); touchS(); mePin(o); toast('Guardado'); } };
+A.meBor = (t, ev, o) => { const a = S.sit, k = o.st.k; S.sit = a.filter(q => q.id !== k); o.st.k = ''; touchS(); mePin(o); toast('Sitio borrado', () => { S.sit = a; o.st.k = k; touchS(); if (o.el.isConnected) mePin(o); }); };
+/* ----- pantalla 2: el entreno ----- */
+A.meGo1 = (t, ev, o) => {
+  const s = o.st, M = s.M; for (const [k, l] of [['man', 'las mancuernas'], ['rus', 'la pesa rusa']]) if (M[k] && !M[k].length) { const i = $(`[data-f=meKg][data-k=${k}]`, o.el); toast(`Escribe los kilos de ${l}`); if (i) i.focus(); return; }
+  if (M.bar && M.bar < 5) { toast('Escribe los kilos de la barra'); return; } s.M = meLimpia(M); s.v = 0; meGuarda(s); const P = mePlan(s); if (!P.D.some(d => d.L.length)) { toast('Con eso no sale ningún ejercicio. Quita alguna molestia o añade material'); return; }
+  openSheet({kind: 'med2', cls: 'tall', st: {s, D: P.D, C: P.C, d: 0}, render: meVer});
+};
+const meFTx = f => f === 'toca' ? (x => x ? TR(x.r.n) : '')(meToca()) : TR((ME_F.find(x => x[0] === f) || ME_F[0])[1]);
+function meVer(o){
+  const {s, D, d} = o.st, x = D[d], L = x.L, mo = s.M.moc && s.M.moc < 20 && D.some(q => q.L.some(e => (exGet(e.id) || {}).eq === 'moc' && e.c.R > 30)), G = D.some(q => q.L.some(e => e.c.lig)), F = [...new Set(D.flatMap(q => q.falta))].filter(z => z !== 'cardio'), tir = F.includes('espalda') || L.some(e => e.id === 'sup' && e.p !== 'co');
+  const fila = (e, i) => { const a = e.sn, b = !a && i && L[i - 1].sn, N = meNota(e, s.M); return `<div class="exrow mui${a || b ? ' ssr' : ''}${b ? ' ssz' : ''}"><button data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small><b>${serTx({...e, kg: 0})}</b>${e.kg ? ` · <b>${meKgTx(e)}</b>` : ''} · ${a ? 'seguido del siguiente' : `descanso ${mmss(e.rest)}`}</small>${N.length ? `<small>${esc(cap(N.map(q => TR(q)).join(' · ')))}</small>` : ''}</span></button><button class="icb" data-a="meCam" data-i="${i}" aria-label="Cambiar ${esc(exName(e.id))} por otro">${ic('swap')}</button></div>`; };
+  return {h: `<div class="shtt"><h2>${D.length > 1 ? 'Tus entrenos' : 'Tu entreno'}</h2><p class="muted small">${esc(meNom(s))} · ${esc(meFTx(D.length === 4 && s.F === 'todo' ? x.f : s.F))}</p></div>${xBtn}`,
+    b: `${D.length > 1 ? `<div class="seg3" role="tablist">${D.map((q, i) => `<button role="tab" data-a="meDi" data-i="${i}" aria-selected="${i === d}">Día ${i + 1}</button>`).join('')}</div>` : ''}<section><h3>${plural(L.length, 'ejercicio')} · unos ${hoyR5(meDur(L))} min</h3><div class="mul">${L.map(fila).join('')}</div></section>
+    <div class="btns mebt"><button class="btn sec sm" data-a="meOtra">${ic('gira')} Otra versión</button><button class="btn sec sm" data-a="${D.length > 1 ? 'meEste' : 'meSave'}">${ic(D.length > 1 ? 'play' : 'list')} ${D.length > 1 ? 'Empezar este' : 'Guardar como rutina'}</button></div>
+    <div class="hoyn">${tir && !s.M.moc && !s.M.gom ? '<p class="note"><b>Para la espalda falta algo de lo que tirar.</b> Mete libros o botellas de agua en una mochila y márcala como material: sirve para el remo.</p>' : F.length ? `<p class="note"><b>Con esto no se puede entrenar bien:</b> ${esc(F.map(z => TR(z)).join(', '))}.</p>` : ''}${mo ? '<p class="note"><b>Carga más la mochila si puedes:</b> con 8 kilos o menos se te va a quedar corta enseguida.</p>'.replace('8', n0(s.M.moc)) : ''}${G ? '<p class="note"><b>Con poco peso también se gana músculo</b> si bajas despacio y acabas cerca del fallo: que te queden 1 o 2 repeticiones como mucho.</p>' : ''}<p class="note">Los kilos y las repeticiones salen de lo que sueles mover. Si te sobran más de 3, haz alguna más.</p></div>`,
+    f: D.length > 1 ? `<button class="btn acc" data-a="meSave">Guardar los ${D.length} días</button>` : `<button class="btn acc" data-a="meEste">${ic('play', 1)} Empezar</button>`};
+}
+A.meDi = (t, ev, o) => { o.st.d = +t.dataset.i; renderSheet(o); };
+A.meOtra = (t, ev, o) => { const s = o.st.s; s.v = (s.v || 0) + 1; const P = mePlan(s); o.st.D = P.D; o.st.C = P.C; mePin(o); };
+/* cambiar uno: el siguiente mejor para ese movimiento; al acabar la lista, vuelve a empezar */
+A.meCam = (t, ev, o) => {
+  const {s, D, d, C} = o.st, L = D[d].L, e = L[+t.dataset.i], us = new Set(L.map(x => x.id)), Q = meCand(e.p, {...s, v: ''}, C, new Set([...us].filter(x => x !== e.id)), new Set()), v = e.vis || [e.id]; let q = Q.find(x => !v.includes(x.id)); let vis = [...v, q && q.id];
+  if (!q) { q = Q.find(x => x.id !== e.id); vis = [e.id, q && q.id]; } if (!q) { toast('Con este material no hay otro para lo mismo'); return; }
+  const n = {id: q.id, p: e.p, sets: e.sets, reps: q.c.reps, rest: e.rest, ...(q.c.kg ? {kg: q.c.kg, ks: q.c.ks} : {}), c: q.c, uno: q.uno, vis}; L[+t.dataset.i] = n; if (L.some(x => x.sn)) mePares(L); mePin(o);
+};
+const meEx = L => L.map(e => ({id: e.id, sets: e.sets, reps: e.reps, rest: e.rest, ...(e.sn ? {sn: 1} : {}), ...(e.kg ? {kg: e.kg, ...(e.ks && e.ks.length > 1 ? {ks: e.ks} : {})} : {})}));
+A.meEste = (t, ev, o) => { const {s, D, d} = o.st, L = meEx(D[d].L), n = `${meNom(s)} · ${meFTx(D.length === 4 && s.F === 'todo' ? D[d].f : s.F).toLowerCase()}`, no = [...(s.q ? ['jj'] : []), ...(s.M.bfi ? [] : ['scp']), ...s.Z.flatMap(z => (HOY_W[z] || '').split(' '))]; closeAll(); wStart(null, null, {L, n, no}); };
+A.meSave = (t, ev, o) => {
+  const {s, D} = o.st, b = meNom(s), us = new Set(routines().map(r => r.n)), nom = i => { const a = D.length > 1 ? `${b} ${'ABCD'[i]}` : b; let n = a, k = 2; while (us.has(n)) n = `${a} (${k++})`; us.add(n); return n; };
+  matR(); const antes = clone(S.rout), nue = D.map((x, i) => { const r = {id: 'r' + uid(), n: nom(i), ex: meEx(x.L)}, g = isCalM() ? 'c' : rGuess(r); if (g) r.m = g; return r; }); S.rout = [...S.rout, ...nue]; touchS(); closeAll(); go('entreno'); jumpTo('rutinas');
+  toast(nue.length > 1 ? 'Rutinas guardadas' : 'Rutina guardada', () => { for (const r of nue) tomb('r', r.id); S.rout = antes; touchS(); render(); });
+};
+/* al entrenar con peso fijo, el consejo no propone kilos que no tienes */
+function meCo(e){
+  const a = coHist(e.id, exType(e.id), ED && ED.w.id)[0], g = parseRange(e.reps); if (!a || !g || exType(e.id) !== 'w' || Math.abs(a.kg - e.fx) > .01) return null; const n = (e.ks || []).find(k => k > e.fx + .01);
+  if (!a.r.every(r => r >= g[1])) return {t: 'repite', corto: 'una repetición más'}; return n ? {t: 'sube', kg: n, tit: meKgTx({id: e.id, kg: n}), por: `Llegaste a ${g[1]} en todas. Ya puedes con el siguiente peso que tienes.`} : {t: 'repite', corto: 'baja más lento: 4 segundos'};
+}
+const meCard = () => LIVE.w ? '' : `<button class="card medk" data-a="meAbre"><span class="medi">${ic('casa')}</span><span><b>¿Hoy no vas al gimnasio?</b><small>Te monto un entreno con lo que tengas en casa o de viaje</small></span>${ic('right')}</button>`;
+A.meAbre = (t, ev, o) => { if (o) closeSheet(o); meSheet(); };
+SECTIONS.push({t: 'Entreno con lo que tengas: casa, viaje o poco material', k: 'casa viaje hotel mancuernas banco goma elastica mochila sin material barra dominadas parque vacaciones rutina poco material disenar crear entreno a medida', ic: 'casa', fn: () => { go('entreno'); meSheet(); }});
+
 /* ===== tu año: el resumen de todo el año, por pantallas y para compartir =====
    Se ofrece en Entreno del 20 de diciembre al 15 de enero y está siempre en Progreso › Historial. */
 IC.anio = '<path d="M12 3.2l2.3 4.9 5.2.7-3.8 3.7.9 5.3L12 15.3l-4.6 2.5.9-5.3-3.8-3.7 5.2-.7z"/><path d="M6 21h12"/>';
@@ -8322,15 +8551,17 @@ function anioCard(){ const h = new Date(), a = anioDe(h), md = (h.getMonth() + 1
 SECTIONS.push({t: 'Tu año en Novalift', k: 'año anual resumen 2026 2027 recap estadisticas compartir', ic: 'anio', fn: () => anioSheet()});
 
 /* ===== novedades de la versión y licencias ===== */
-const NOV_V = '22', NOV_LS = 'novalift-novedades';
+const NOV_V = '23', NOV_LS = 'novalift-novedades';
 const NOVS = [
+  ['casa', 'Entrena con lo que tengas', '¿En casa con unas mancuernas y un banco, o de viaje sin nada? Dime qué tienes, con sus kilos, y te monto el entreno.', () => { go('entreno'); meSheet(); }, 'e'],
+  ['goma', '15 ejercicios para casa y viaje', 'Con goma elástica, con una mochila cargada y con mancuernas sin banco, con su animación en 3D.', () => { go('maquinas'); MQ.eq = 'gom'; render(); }, 'e'],
   ['hoyr', 'Adapta la rutina a tu día', '¿Solo tienes media hora, vas cansado o te molesta el hombro? La acorto, la suavizo o te cambio los ejercicios.', () => { go('entreno'); hoySheet(); }, 'e'],
   ['lapiz', 'Escribe tus entrenos, o pégalos', '«Press banca 60x10, 60x9» y te lo monto. También entiende lo que compartes desde Strong o Hevy, y las notas de meses enteras.', () => { go('entreno'); apSheet(); }, 'e'],
   ['hist', 'Busca en tu historial', 'Escribe «press banca» o «pierna noviembre» y salen los entrenos de entonces.', () => go('progreso', 'his'), 'e'],
   ['prog', 'Pásame tu rutina', 'De un texto, una foto, una captura o un PDF: te la monto con sus series y descansos. Y la tuya la mandas por WhatsApp como texto.', () => { go('entreno'); rpSheet(); }, 'e'],
   ['chart', 'Cada músculo, por dentro', 'Toca un músculo: sus series de las últimas semanas, de dónde salen y qué añadir si vas corto.', () => { go('progreso', 'res'); jumpTo('mus'); }, 'e'],
   ['meta', 'Ponte una meta', 'Un peso en un ejercicio o tu peso corporal. Te digo cuánto llevas y para cuándo puede ser.', () => { go('progreso', 'res'); jumpTo('metas'); }, 'e'],
-  ['timer', 'El sonido del descanso, a tu gusto', 'Seis sonidos, con el tono, el volumen y las veces que tú quieras.', () => { go('ajustes', 'aj-ent'); A.sndOpen(); }, 'e'],
+  ['check', 'La creatina de ayer', '¿Se te olvidó apuntarla? Ya puedes marcarla otro día: toca «Otros días» en su tarjeta.', () => { go('nutricion', 'hoy'); jumpTo('crea'); }, 'n'],
   ['food', 'Lo de siempre, en un toque', 'Al añadir comida sale primero lo que sueles tomar a esa hora. Y puedes escribir «lo de siempre» o «lo de ayer».', () => { go('nutricion', 'hoy'); searchSheet({date: ds()}); }, 'n'],
   ['mic', 'Escribe lo que comes, como te salga', '«200 de arroz y 150 de pollo», «media pizza», «un bocata de lomo»… Lo entiendo mucho mejor, y hay 36 comidas nuevas.', () => { go('nutricion', 'hoy'); txSheet({date: ds()}); }, 'n'],
   ['recipe', 'Recetas de un mensaje', 'Pega la receta tal cual te la mandan, aunque venga toda seguida, y la guardo con sus macros.', () => { go('nutricion', 'coc'); rxSheet(); }, 'n'],
@@ -8341,7 +8572,6 @@ const NOVS = [
   ['amigos', 'Tus amigos y los retos', 'Añade a tus amigos, mira cómo van, copia sus rutinas, comparad marcas y poneos retos. Nadie ve tu peso ni lo que comes.', () => go('amigos'), 'a'],
   ['anio', 'Tu 2026 en Novalift', 'Tu año en unas cuantas pantallas, con una imagen para compartir.', () => { go('entreno'); anioSheet(anioDe()); }, 'a'],
   ['bell', 'Aviso para entrenar', 'Elige los días y la hora, y te recuerdo qué rutina toca.', () => { go('ajustes', 'avisos'); }, 'a'],
-  ['cam', 'Fotos de progreso con guía', 'La foto anterior se ve de fondo para repetir la postura, con cuenta atrás. Y puedes compartir el antes y después.', () => { go('progreso'); fotosSheet(); }, 'a'],
   ['sol', 'Claro u oscuro, español o inglés', 'Elige el aspecto y el idioma de toda la app. En tablet y ordenador, a dos columnas.', () => go('ajustes', 'perfil'), 'a']
 ];
 function novSheet(){
