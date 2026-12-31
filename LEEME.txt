@@ -1,10 +1,10 @@
-NOVALIFT · versión 23
+NOVALIFT · versión 24
 
 CÓMO ACTUALIZAR (un solo paso)
-1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v23.
+1. En el ordenador, descomprime el zip y abre la carpeta Novalift-v24.
 2. Entra en github.com/jorgesierrilla-cmd/Novalift y pulsa Add file > Upload files.
-3. Dentro de la carpeta Novalift-v23 pulsa Ctrl+A para seleccionarlo todo (29 archivos y la carpeta
-   «avisos») y arrástralo a la página. Importante: arrastra lo de dentro, no la carpeta Novalift-v23.
+3. Dentro de la carpeta Novalift-v24 pulsa Ctrl+A para seleccionarlo todo (29 archivos y la carpeta
+   «avisos») y arrástralo a la página. Importante: arrastra lo de dentro, no la carpeta Novalift-v24.
 4. Espera a que se carguen todos y pulsa Commit changes.
 5. A los 2 o 3 minutos abre Novalift en el móvil con internet. Si no ves «Novedades», ciérrala del todo
    y vuelve a abrirla (puede hacer falta dos veces).
@@ -15,8 +15,17 @@ CÓMO ACTUALIZAR (un solo paso)
 - Tus datos no cambian: entrenos, pesos, comidas y cuenta siguen igual.
 
 QUÉ HAY DE NUEVO
-Aquí va todo junto, desde la 15. Sube solo esta. Si ya has subido la 21 o la 22, súbela encima y ya
-está: en Firebase no hay que tocar nada más.
+Aquí va todo junto, desde la 15. Sube solo esta. Si ya has subido la 21, la 22 o la 23, súbela
+encima y ya está: en Firebase no hay que tocar nada más.
+
+DE LA 24
+- Tus mancuernas, con sus kilos: los pesos se marcan tocando botones (5 kg, 10 kg…), sin escribir nada.
+- Tu rutina, adaptada a ellas: en «Adaptar para hoy», elige «Solo mancuernas» y marca cuáles tienes. Cada ejercicio
+  sale con el peso que toca, sus series y sus repeticiones. Si pesa poco: más repeticiones, bajar despacio y, en
+  algunos, una serie más. Si pesa demasiado, se cambia por otro. También puedes decir si tienes banco.
+- «Guardar como rutina» deja esa versión con las tuyas, sin tocar la original. La próxima vez recuerda tus pesos.
+- Al progresar ya no te manda de 5 a 10 kg si aún no te va a salir: antes te pide más repeticiones. Y la rutina
+  guardada sigue con el último peso que hayas usado.
 
 DE LA 23
 - «¿Hoy no vas al gimnasio?», en Entreno: dices dónde estás (en casa, de viaje, gimnasio de hotel, parque o sin

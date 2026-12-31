@@ -1215,7 +1215,7 @@ function wStart(rid, from, hoy, mol){
   if (from) w = {id: uid(), n: from.n, start: Date.now(), rid: from.rid || null, ex: from.ex.filter(e => exGet(e.id)).map(e => conSn(e, conBaj(e, newEx(e.id, e.sets.filter(s => s.t !== 'w' && s.t !== 'd').length, e.reps, e.rest))))};
   else {
     const r = rid ? routines().find(x => x.id === rid) : null; if (r && !hoy && suaOn()) hoy = hoyPlan(r, 0, [], '', 1);
-    w = {id: uid(), n: r ? r.n : hoy && hoy.n || defName(), start: Date.now(), rid: r ? r.id : null, ex: (hoy ? hoy.L : r ? r.ex : []).filter(e => exGet(e.id)).map(e => conSn(e, conKg(e, newEx(e.id, e.sets, e.reps, e.rest))))};
+    w = {id: uid(), n: r ? r.n : hoy && hoy.n || defName(), start: Date.now(), rid: r ? r.id : null, ex: (hoy ? hoy.L : r ? r.ex.map(meSig) : []).filter(e => exGet(e.id)).map(e => conSn(e, conKg(e, newEx(e.id, e.sets, e.reps, e.rest))))};
   }
   if ((hoy && hoy.sua) || (!hoy && suaOn())) w.sua = 1;
   if (hoy && hoy.no && hoy.no.length) HOY_W0 = {id: w.id, no: hoy.no}; else if (mol && mol.length) HOY_W0 = {id: w.id, no: mol.flatMap(z => (HOY_W[z] || '').split(' '))};
@@ -6897,7 +6897,7 @@ function coSuave(id, reps, excl){
   const t = exType(id); if (t !== 'w') return t === 'bw' ? {t: 'repite', corto: 'sin llegar al fallo'} : null; const a = coHist(id, t, excl)[0], inc = exInc(id); if (!a) return consejo(id, reps, excl);
   let kg = coRed(a.kg * .9, inc); if (kg >= a.kg) kg = a.kg > inc ? a.kg - inc : a.kg; return {t: 'suave', kg, tit: `${n1(kg)} kg`, por: 'Día suave: acaba cada serie con 3 o 4 repeticiones en reserva.'};
 }
-const coDe = e => { if (!coOn() || !ED || ED.mode !== 'live') return null; ED.co = ED.co || {}; let c = ED.co[e.k]; if (c === undefined) c = ED.co[e.k] = e.fx ? meCo(e) : (ED.w.sua ? coSuave : consejo)(e.id, e.reps, ED.w.id); return c; };
+const coDe = e => { if (!coOn() || !ED || ED.mode !== 'live') return null; ED.co = ED.co || {}; let c = ED.co[e.k]; if (c === undefined) c = ED.co[e.k] = e.fx ? (ED.w.sua ? null : meCo(e)) : (ED.w.sua ? coSuave : consejo)(e.id, e.reps, ED.w.id); return c; };
 /* si solo toca repetir, basta con unas palabras en la línea de «Última vez» */
 const coCorto = e => { const c = coDe(e); return c && c.t === 'repite' && c.corto ? ` · <b>hoy, ${esc(c.corto)}</b>` : ''; };
 function coChip(e, i){
@@ -7682,17 +7682,21 @@ const HOY_MAT = {man: ['Solo mancuernas', ['man', 'sue']], bfi: ['Barra de domin
 const HOY_DIF = new Set('khp kpi kpl kpn ktp kf1 kps kns kdf kmu klt klf kls kfa ksj kfx'.split(' ')), HOY_PRE = 'kfl kfp kfk kft kfe dom kds kdn kap kas kbu kzb ksq isw pgu kpg psr kgp pla bdg kpc cri elt krt elc'.split(' ');
 const HOY_ALT = {isq: ['pgu', 'kpg'], espalda: ['sup']}; /* sin material, lo más parecido para esos grupos */
 const HOY_BAN = new Set('pbm pim apm aim rsb cmi csp pfm pov cmb'.split(' ')); /* con mancuernas, pero hace falta un banco */
-const hoyMatOk = (id, M) => !M || id === 'pla' || (HOY_MAT[M][1].includes((exGet(id) || {}).eq) && !(M === 'man' && HOY_BAN.has(id)));
+const HOY_INC = new Set('pim aim rsb cmi csp'.split(' '));
+const hoyMatOk = (id, M, K) => !M || id === 'pla' || (HOY_MAT[M][1].includes((exGet(id) || {}).eq) && !(M === 'man' && HOY_BAN.has(id) && !(K && K.ban && (K.inc || !HOY_INC.has(id)))));
 /* molestias y material: se busca otro ejercicio de los mismos músculos que cargue poco la zona y se pueda hacer con lo que hay; si no lo hay, hoy se queda fuera */
-function hoyZona(L, Z, M = ''){
-  const fuera = [], sinMat = [], usados = new Set(L.map(e => e.id)), O = []; if (!Z.length && !M) return {L, fuera, sinMat}; const pool = M ? LIB.filter(x => hoyMatOk(x.id, M) && !HOY_DIF.has(x.id)) : null;
+function hoyZona(L, Z, M = '', K = null){
+  const fuera = [], sinMat = [], usados = new Set(L.map(e => e.id)), O = []; if (!Z.length && !M) return {L, fuera, sinMat}; const pool = M ? LIB.filter(x => hoyMatOk(x.id, M, K) && !HOY_DIF.has(x.id)) : null;
+  /* con los kilos que has marcado: qué peso, cuántas repeticiones y si pesa demasiado o muy poco */
+  const CX = M === 'man' && K && K.man && K.man.length ? meCtx() : null, kg = (id, reps) => CX && (exGet(id) || {}).eq === 'man' && exType(id) === 'w' ? meHoy(id, reps, K, CX) : null, con = (e, c) => c ? {...e, kg: c.kg, ...(c.ks.length > 1 ? {ks: c.ks} : {}), reps: c.reps, c, ...(K.par || ME_U.has(e.id) ? {} : {uno: 1})} : e;
+  const pesa = (y, x0) => { if (!CX) return 0; const c = kg(y.id, '8-12'); if (c) return c.no ? 99 : c.R == null ? 0 : c.R > 45 ? 13 : c.R > 30 ? 5 : 0; if (y.eq !== 'sue') return 0; if (exType(y.id) === 't') return x0 === 't' ? 0 : 8; const k = HOY_PRE.indexOf(y.id), R = exType(y.id) === 'bw' ? meReps(y.id, 0, CX) : null; return (k < 0 ? 3 : 0) + (R == null ? -1 : R < 5 ? 99 : R > 45 ? 10 : R > 32 ? 2 : -4); };
   for (const e of L) {
-    const mal = hoyN(e.id, Z) > 1, no = !hoyMatOk(e.id, M); if (!mal && !no) { O.push(e); continue; }
+    const c0 = kg(e.id, e.reps), mal = hoyN(e.id, Z) > 1, no = !hoyMatOk(e.id, M, K) || !!(c0 && c0.no); if (!mal && !no) { O.push(con(e, c0)); continue; }
     const x = exGet(e.id), C = x.g === 'cardio' ? (M ? ['kco', 'kcz', 'jjk'] : ['bre', 'bic', 'eli', 'cam', 'rem']).map(exGet).filter(Boolean) : [...parecidos(e.id, 60, pool), ...(M && M !== 'man' ? (HOY_ALT[x.g] || []).map(exGet) : [])], P = exMus(e.id).p;
     const lleno = M && O.filter(q => q.de && exMus(q.id).p.some(m => P.includes(m))).length > (M === 'man' ? 2 : 1);
-    const c = HOY_NO[e.id] || lleno ? null : C.filter(y => !usados.has(y.id) && LIBM[y.id] && hoyN(y.id, Z) < 2).map((y, i) => ({y, q: hoyN(y.id, Z) * 6 + i - (Z.some(z => HOY_FAV[z] === y.id) ? 9 : 0) + (M ? (k => M === 'man' ? (y.eq === 'man' ? 0 : 12) : (k < 0 ? 12 : k * .5) - i * .85)(HOY_PRE.indexOf(y.id)) : 0)})).sort((a, b) => a.q - b.q)[0];
+    const c = HOY_NO[e.id] || lleno ? null : C.filter(y => !usados.has(y.id) && (y.g !== 'cardio' || x.g === 'cardio') && !(CX && y.id === 'fwk') && LIBM[y.id] && hoyN(y.id, Z) < 2).map((y, i) => ({y, q: hoyN(y.id, Z) * 6 + (CX ? i * .35 : i) - (Z.some(z => HOY_FAV[z] === y.id) ? 9 : 0) + pesa(y, exType(e.id)) + (CX && y.g !== x.g ? 16 : 0) + (CX && ME[y.id] && (ME[y.id].i ? e.rest >= 100 : e.rest > 0 && e.rest <= 60) ? 6 : 0) + (M ? (k => M === 'man' ? (y.eq === 'man' ? 0 : 12) : (k < 0 ? 12 : k * .5) - i * .85)(HOY_PRE.indexOf(y.id)) : 0)})).filter(y => y.q < 90).sort((a, b) => a.q - b.q)[0];
     if (!c) { (no ? sinMat : fuera).push(e.id); if (O.length && O[O.length - 1].sn) delete O[O.length - 1].sn; continue; }
-    const t = exType(c.y.id), t0 = exType(e.id); usados.add(c.y.id); O.push({...e, id: c.y.id, reps: t === 't' ? t0 === 't' ? e.reps : '30-45' : t === 'bw' && t0 !== 'bw' ? (c.y.eq === 'sue' ? '10-20' : ['kap', 'kas', 'elc', 'krt'].includes(c.y.id) ? '8-12' : '5-10') : t0 === 't' || !e.reps ? '10-12' : e.reps, de: e.id});
+    const t = exType(c.y.id), t0 = exType(e.id); usados.add(c.y.id); const Rb = CX && t === 'bw' ? meReps(c.y.id, 0, CX) : null, nu = {...e, id: c.y.id, reps: t === 't' ? t0 === 't' ? e.reps : '30-45' : t === 'bw' && t0 !== 'bw' ? (c.y.eq === 'sue' ? '10-20' : ['kap', 'kas', 'elc', 'krt'].includes(c.y.id) ? '8-12' : '5-10') : t0 === 't' || !e.reps ? '10-12' : e.reps, de: e.id}; delete nu.kg; delete nu.ks; if (Rb >= 4.8) { nu.reps = meRango(Rb).join('-'); nu.c = {R: Rb, ...(Rb > 32 ? {lig: 1} : {})}; } O.push(con(nu, kg(nu.id, nu.reps)));
   }
   return {L: O, fuera, sinMat};
 }
@@ -7721,42 +7725,48 @@ function hoyCorta(L0, T){
 const hoySua = L => L.map(e => ({...e, sets: e.sets > 2 ? e.sets - Math.max(1, Math.round(e.sets * .3)) : e.sets}));
 const suaFin = () => S.set.sua ? addD(S.set.sua, 6) : '', suaOn = () => !!S.set.sua && ds() >= S.set.sua && ds() <= suaFin();
 const suaTx = () => `hasta el ${fday(suaFin()).toLowerCase()}`;
-const hoyBase = r => r.ex.filter(e => exGet(e.id)).map(e => ({id: e.id, sets: +e.sets || 3, reps: e.reps || '', rest: +e.rest || 0, ...(e.sn ? {sn: 1} : {})}));
-function hoyPlan(r, T, Z, M = '', F = 0){ const B = hoyBase(r), a = hoyZona(B.map(e => ({...e})), Z, M); if (F) a.L = hoySua(a.L); const b = T ? hoyCorta(a.L, T) : {L: a.L, fuera: []}; const de = id => (a.L.find(e => e.id === id) || {}).de || id, or = id => B.findIndex(e => e.id === id);
+const hoyBase = r => r.ex.filter(e => exGet(e.id)).map(meSig).map(e => ({id: e.id, sets: +e.sets || 3, reps: e.reps || '', rest: +e.rest || 0, ...(e.sn ? {sn: 1} : {}), ...(e.kg > 0 ? {kg: e.kg, ...(e.ks ? {ks: e.ks} : {})} : {})}));
+function hoyPlan(r, T, Z, M = '', F = 0, K = null){ const B = hoyBase(r), a = hoyZona(B.map(e => ({...e})), Z, M, K); if (F) a.L = hoySua(a.L);
+  /* pesa poco: una serie más en los tres primeros que mueven varias articulaciones */
+  else if (!T) { let n = 0; for (const e of a.L) if (e.c && e.c.lig && !e.c.I && e.sets < 5 && n < 3) { e.sets++; n++; } }
+  const b = T ? hoyCorta(a.L, T) : {L: a.L, fuera: []}; const de = id => (a.L.find(e => e.id === id) || {}).de || id, or = id => B.findIndex(e => e.id === id);
   return {B, L: b.L, sua: F ? 1 : 0, dolor: a.fuera, mat: a.sinMat, tiempo: b.fuera.map(de).sort((x, y) => or(x) - or(y)), m: hoyR5(hoyMin(b.L)), m0: estMin(r)}; }
 /* la molestia se recuerda unos días en este móvil; no se sube a la cuenta */
 const HOY_LS = 'novalift-molestia', hoyLee = () => { try { const j = JSON.parse(lsg(HOY_LS) || 'null'); return j && Date.now() - j.t < 10 * 864e5 ? j.z.filter(z => HOY_Z[z]) : []; } catch (e) { return []; } };
 IC.hoyr = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>';
 function hoySheet(id){
   const r = routines().find(x => x.id === id) || nextRoutine(); if (!r) return; if (LIVE.w) { toast('Ya tienes un entreno en curso'); return; }
-  openSheet({kind: 'hoy', cls: 'tall', id: r.id, st: {T: 0, M: '', Z: hoyLee(), F: suaOn() ? 1 : 0}, render: o => {
-    const s = o.st, P = hoyPlan(r, s.T, s.Z, s.M, s.F), Q = new Map(P.B.map(e => [e.id, e])), cambia = s.T || s.Z.length || s.M || s.F, TT = [60, 45, 30, 20].filter(m => m < P.m0 - 4);
-    const nota = e => { const a = Q.get(e.de || e.id), N = []; if (e.de) N.push(`en vez de ${exName(e.de).replace(/ \(.*\)/, '')}`); if (a && e.sets < a.sets) N.push(`${a.sets - e.sets === 1 ? 'una serie' : a.sets - e.sets + ' series'} menos`); return N; };
-    const fila = (e, i) => { const N = nota(e), a = e.sn, b = !a && i && P.L[i - 1].sn; return `<button class="exrow${a || b ? ' ssr' : ''}${b ? ' ssz' : ''}" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small>${serTx(e)} · ${a ? 'seguido del siguiente' : `descanso ${e.rest ? mmss(e.rest) : 'sin temporizador'}`}</small>${N.length ? `<small class="ch">${esc(cap(N.join(' · ')))}</small>` : ''}</span></button>`; };
+  openSheet({kind: 'hoy', cls: 'tall', id: r.id, st: {T: 0, M: '', K: meMios(), Z: hoyLee(), F: suaOn() ? 1 : 0}, render: o => {
+    const s = o.st, P = hoyPlan(r, s.T, s.Z, s.M, s.F, s.K), con = s.M === 'man' && s.K.man.length, Q = new Map(P.B.map(e => [e.id, e])), cambia = s.T || s.Z.length || s.M || s.F, TT = [60, 45, 30, 20].filter(m => m < P.m0 - 4);
+    const nota = e => { const a = Q.get(e.de || e.id), N = []; if (e.de) N.push(`en vez de ${exName(e.de).replace(/ \(.*\)/, '')}`); if (a && e.sets < a.sets) N.push(`${a.sets - e.sets === 1 ? 'una serie' : a.sets - e.sets + ' series'} menos`); if (a && e.sets > a.sets) N.push('una serie más'); return N; };
+    const fila = (e, i) => { const N = nota(e), a = e.sn, b = !a && i && P.L[i - 1].sn; return `<button class="exrow${a || b ? ' ssr' : ''}${b ? ' ssz' : ''}" data-a="exOpen" data-id="${esc(e.id)}">${exThumb(e.id)}<span class="exn2">${esc(exName(e.id))}<small>${serTx(e)} · ${a ? 'seguido del siguiente' : `descanso ${e.rest ? mmss(e.rest) : 'sin temporizador'}`}</small>${N.length ? `<small class="ch">${esc(cap(N.join(' · ')))}</small>` : ''}${(q => q.length ? `<small>${esc(cap(q.map(x => TR(x)).join(' · ')))}</small>` : '')(e.c ? meNota(e, {...s.K, sil: 1}) : [])}</span></button>`; };
     const lista = L => L.map(x => exName(x).replace(/ \(.*\)/, '')).join(', ');
     return {h: `<div class="shtt"><h2>Adaptar para hoy</h2><p class="muted small">${esc(r.n)}</p></div>${xBtn}`,
       b: `<section><h3>¿Cuánto tiempo tienes?</h3>${TT.length ? `<div class="chips wrap hoyt" role="group" aria-label="Tiempo"><button class="chip" data-a="hoyT" data-m="0" aria-pressed="${!s.T}">Normal</button>${TT.map(m => `<button class="chip" data-a="hoyT" data-m="${m}" aria-pressed="${s.T === m}">${m} min</button>`).join('')}</div>` : '<p class="note">Esta rutina ya es corta.</p>'}</section>
-      <section><h3>¿Con qué entrenas hoy?</h3><div class="chips wrap" role="group" aria-label="Material"><button class="chip" data-a="hoyM" data-m="" aria-pressed="${!s.M}">Mi gimnasio</button>${Object.entries(HOY_MAT).map(([k, m]) => `<button class="chip" data-a="hoyM" data-m="${k}" aria-pressed="${s.M === k}">${m[0]}</button>`).join('')}</div><div class="rlinks mesl"><button class="link" data-a="meAbre">Tengo otro material: monta un entreno con eso</button></div></section>
+      <section><h3>¿Con qué entrenas hoy?</h3><div class="chips wrap" role="group" aria-label="Material"><button class="chip" data-a="hoyM" data-m="" aria-pressed="${!s.M}">Mi gimnasio</button>${Object.entries(HOY_MAT).map(([k, m]) => `<button class="chip" data-a="hoyM" data-m="${k}" aria-pressed="${s.M === k}">${m[0]}</button>`).join('')}</div>${s.M === 'man' ? `<div class="medd">${meManc(s.K, s)}</div>${con ? '' : '<p class="note">Marca tus pesos y te digo cuál usar en cada ejercicio y cuántas repeticiones hacer.</p>'}` : ''}<div class="rlinks mesl"><button class="link" data-a="meAbre">Tengo otro material: monta un entreno con eso</button></div></section>
       <section><h3>¿Cómo vas de fuerzas?</h3><div class="chips wrap" role="group" aria-label="Fuerzas"><button class="chip" data-a="hoyF" data-f="" aria-pressed="${!s.F}">Bien</button><button class="chip" data-a="hoyF" data-f="1" aria-pressed="${!!s.F}">Voy cansado</button></div>${s.F ? `<p class="note">Día suave: menos series y un 10 % menos de peso. Acaba cada serie con 3 o 4 repeticiones en reserva. ${suaOn() ? `<b>Semana suave ${esc(suaTx())}.</b> <button class="link" data-a="suaNo">Quitarla</button>` : '<button class="link" data-a="suaSi">Hacer suave toda la semana</button>'}</p>` : ''}</section>
       <section><h3>¿Te molesta algo?</h3><div class="chips wrap" role="group" aria-label="Zonas con molestias">${Object.entries(HOY_Z).map(([k, z]) => `<button class="chip" data-a="hoyZ" data-z="${k}" aria-pressed="${s.Z.includes(k)}">${z[0]}</button>`).join('')}</div>${s.Z.length ? '<div class="hoya"><b>Solo para una molestia leve.</b> Si el dolor es fuerte, está hinchado, no puedes mover o apoyar la zona o no mejora en unos días, no la entrenes y ve al médico o al fisio. Si algo te duele al hacerlo, para.</div>' : ''}</section>
       <section><h3>${cambia ? 'Así queda' : 'Tu rutina'} · unos ${cambia ? P.m : P.m0} min</h3>${P.L.length ? `${P.L.map(fila).join('')}` : `<p class="empty">${s.M ? 'Con ese material no sale nada de esta rutina. Prueba con otra o con un programa para casa.' : 'Con esas molestias no queda ningún ejercicio de esta rutina. Hoy mejor descansa o elige otra.'}</p>`}
       <div class="hoyn">${P.dolor.length ? `<p class="note"><b>Fuera por la molestia:</b> ${esc(lista(P.dolor))}.</p>` : ''}${P.mat.length ? `<p class="note"><b>Fuera por el material:</b> ${esc(lista(P.mat))}.</p>` : ''}${P.tiempo.length ? `<p class="note"><b>Fuera por el tiempo:</b> ${esc(lista(P.tiempo))}.</p>` : ''}${s.T && P.m > s.T + 2 ? `<p class="note">Menos de ${P.m} minutos no da para esta rutina.</p>` : ''}
-      ${s.M === 'nada' && P.L.length < 3 && P.mat.length > 2 ? '<p class="note"><b>Se queda en muy poco.</b> Sin material, la espalda y los bíceps casi no se pueden entrenar: busca una barra de dominadas o haz hoy otra rutina.</p>' : ''}<p class="note">Tu rutina guardada no cambia. Es solo para hoy.</p></div></section>`,
+      ${s.M === 'nada' && P.L.length < 3 && P.mat.length > 2 ? '<p class="note"><b>Se queda en muy poco.</b> Sin material, la espalda y los bíceps casi no se pueden entrenar: busca una barra de dominadas o haz hoy otra rutina.</p>' : ''}${con && P.L.some(e => e.c && e.c.lig) ? '<p class="note"><b>Con poco peso también se gana músculo</b> si bajas despacio y acabas cerca del fallo: que te queden 1 o 2 repeticiones como mucho.</p>' : ''}<p class="note">${s.M ? 'Tu rutina guardada no cambia. Si guardas esta, se crea otra aparte.' : 'Tu rutina guardada no cambia. Es solo para hoy.'}</p></div>${s.M && P.L.length ? `<div class="btns mebt"><button class="btn sec sm" data-a="hoySave">${ic('list')} Guardar como rutina</button></div>` : ''}</section>`,
       f: `<button class="btn acc" data-a="hoyGo"${P.L.length ? '' : ' disabled'}>${ic('play', 1)} Empezar${cambia ? ' así' : ''}</button>`}; }});
 }
 A.hoyOpen = (t, ev, o) => { const id = t.dataset.id || (o && o.id); if (o && o.kind === 'rview') closeSheet(o); hoySheet(id); };
 A.hoyT = (t, ev, o) => { o.st.T = +t.dataset.m; renderSheet(o); };
 A.hoyF = (t, ev, o) => { o.st.F = t.dataset.f ? 1 : 0; renderSheet(o); };
-A.hoyM = (t, ev, o) => { o.st.M = t.dataset.m; renderSheet(o); };
+A.hoyM = (t, ev, o) => { o.st.M = t.dataset.m; mePin(o); };
+const HOY_SUF = {man: 'con mancuernas', bfi: 'con barra de dominadas', nada: 'sin material'};
+A.hoySave = (t, ev, o) => { const s = o.st, r = routines().find(x => x.id === o.id); if (!r) return; if (s.M === 'man') meMiosPon(s.K); meRut([[`${TR(r.n)} (${TR(HOY_SUF[s.M] || 'adaptada')})`, hoyPlan(r, s.T, s.Z, s.M, s.F, s.K).L]]); };
 A.hoyZ = (t, ev, o) => { const z = t.dataset.z, Z = o.st.Z; o.st.Z = Z.includes(z) ? Z.filter(x => x !== z) : [...Z, z]; if (o.st.Z.length) lss(HOY_LS, JSON.stringify({z: o.st.Z, t: Date.now()})); else lss(HOY_LS, ''); renderSheet(o); };
-A.hoyGo = (t, ev, o) => { const r = routines().find(x => x.id === o.id); if (!r) return; const P = hoyPlan(r, o.st.T, o.st.Z, o.st.M, o.st.F), c = o.st.T || o.st.Z.length || o.st.M || o.st.F || suaOn(); closeSheet(o); wStart(r.id, null, c ? P : null, o.st.Z); };
+A.hoyGo = (t, ev, o) => { const r = routines().find(x => x.id === o.id); if (!r) return; const P = hoyPlan(r, o.st.T, o.st.Z, o.st.M, o.st.F, o.st.K), c = o.st.T || o.st.Z.length || o.st.M || o.st.F || suaOn(); if (o.st.M === 'man') meMiosPon(o.st.K); closeSheet(o); wStart(r.id, null, c ? P : null, o.st.Z); };
 /* semana suave: siete días en los que cada rutina sale ya recortada */
 function suaPon(si){ const a = S.set.sua; if (si) S.set.sua = ds(); else delete S.set.sua; touchS(); for (const o of SH) if (o.kind === 'hoy') { o.st.F = si ? 1 : 0; renderSheet(o); } if (VIEW === 'entreno') render(); toast(si ? `Semana suave ${suaTx()}` : 'Semana suave quitada', () => { if (a) S.set.sua = a; else delete S.set.sua; touchS(); for (const o of SH) if (o.kind === 'hoy') { o.st.F = suaOn() ? 1 : 0; renderSheet(o); } render(); }); }
 A.suaSi = () => suaPon(1); A.suaNo = () => suaPon(0);
 /* cuántas semanas seguidas lleva entrenando sin aflojar (para proponer una suave) */
 function suaSem(k = 1){ const en = i => wlist().filter(w => w.start >= repLun(i).getTime() && w.start < repLun(i - 1).getTime()); let n = 0; for (let i = k; i < k + 30; i++) { const L = en(i); if (L.length < 2 || L.filter(w => w.sua).length * 2 >= L.length) break; n++; } return n; }
 const hoyBtn = (id, c) => `<button class="${c}" data-a="hoyOpen" data-id="${esc(id)}">${ic('hoyr')}<span><b>Adaptar para hoy</b><small>${suaOn() ? `Semana suave ${esc(suaTx())}` : 'Tiempo, material, cansancio o molestias'}</small></span>${ic('right')}</button>`;
-SECTIONS.push({t: 'Semana suave o de descarga', k: 'semana suave descarga deload cansado cansancio fatiga recuperar descansar agotado', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); const o = SH.find(x => x.kind === 'hoy'); if (o) { o.st.F = 1; renderSheet(o); } }}, {t: 'Tengo poco tiempo: acortar la rutina de hoy', k: 'poco tiempo prisa corta recortar 30 minutos rapido adaptar hoy', ic: 'timer', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Hacer la rutina de hoy fuera del gimnasio', k: 'casa viaje hotel mancuernas sin material barra dominadas parque vacaciones adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Me molesta algo: cambiar ejercicios hoy', k: 'dolor molestia lesion hombro codo muneca espalda lumbar cadera rodilla tobillo cuello adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }});
+const hoyManc = () => { go('entreno'); hoySheet(); const o = SH.find(x => x.kind === 'hoy'); if (o) { o.st.M = 'man'; renderSheet(o); } };
+SECTIONS.push({t: 'Mis mancuernas: adaptar la rutina a los kilos que tengo', k: 'mancuernas kilos pesos casa 5 kg 10 kg adaptar rutina series repeticiones', ic: 'dumb', fn: hoyManc}, {t: 'Semana suave o de descarga', k: 'semana suave descarga deload cansado cansancio fatiga recuperar descansar agotado', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); const o = SH.find(x => x.kind === 'hoy'); if (o) { o.st.F = 1; renderSheet(o); } }}, {t: 'Tengo poco tiempo: acortar la rutina de hoy', k: 'poco tiempo prisa corta recortar 30 minutos rapido adaptar hoy', ic: 'timer', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Hacer la rutina de hoy fuera del gimnasio', k: 'casa viaje hotel mancuernas sin material barra dominadas parque vacaciones adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }}, {t: 'Me molesta algo: cambiar ejercicios hoy', k: 'dolor molestia lesion hombro codo muneca espalda lumbar cadera rodilla tobillo cuello adaptar', ic: 'hoyr', fn: () => { go('entreno'); hoySheet(); }});
 
 /* ===== fotos de progreso: cámara con la foto anterior de fondo, fecha de las antiguas y antes/después para compartir =====
    Nada sale del móvil salvo que se pulse «Compartir». */
@@ -8327,14 +8337,16 @@ function meNivel(gs, R){
 function meReps(id, kg, C){
   const t = exType(id), x = exGet(id), m = RK_MAP[id] || ME_RK[id]; if (t === 't') return null; const k = id; let v = C.v[k];
   if (v === undefined) { v = null; const H = coHist(id, t).slice(0, 5).filter(a => Date.now() - a.f < 200 * 864e5);
-    if (t === 'w' && H.length) v = {max: Math.max(...H.map(a => a.e))}; else if (t === 'bw' && H.length) v = {r: Math.max(...H.map(a => Math.max(...a.r) + a.kg / (C.bw * .65) * 30))};
+    if (t === 'w' && H.length) v = {max: Math.max(...H.map(a => a.e)), H: H.map(a => [a.kg, Math.max(...a.r)])}; else if (t === 'bw' && H.length) v = {r: Math.max(...H.map(a => Math.max(...a.r) + a.kg / (C.bw * .65) * 30))};
     else if (m) { const [key, f = 1] = m, T = rkThr(key, C.bw, C.fem), e = rkEn(T, meNivel(m[3] || {[x.g]: 1}, C.R)); v = t === 'w' ? RK_REPS[key] ? null : {max: e * f / ladoX(id)} : {r: RK_REPS[key] ? 30 * (e / f - 1) : 30 * (e / (f * C.bw) - 1)}; }
     C.v[k] = v; }
-  return !v ? null : v.max ? 30 * (v.max / kg - 1) : v.r;
+  return !v ? null : v.max ? Math.max(30 * (v.max / kg - 1), ...(v.H || []).filter(q => q[0] >= kg - .01).map(q => q[1])) : v.r;
 }
 const ME_B = [[3, 6], [5, 8], [6, 10], [8, 12], [10, 15], [12, 18], [15, 20], [20, 30]], ME_CO = {kcr: '15-20', cbi: '16-24', gir: '16-24', elt: '10-15', cri: '10-15', bdg: '10-12', krt: '8-12', elc: '6-10', kmt: '30-40', pla: '30-45', kpc: '20-30', khh: '20-30', isw: '30-45', kgp: '12-20', kpg: '15-25', pgu: '10-15', psr: '15-20', kbu: '10-15', kzb: '12-20', sup: '12-15', jjk: '40', kbp: '8-12', kcz: '5', kco: '10', ksj: '8-12', kbs: '12-20'};
 /* el rango más alto que se puede acabar */
 const meRango = r => ME_B.filter(q => q[1] <= r - .5).pop() || ME_B[0];
+/* de tus pesos, el que más se acerca a las repeticiones buscadas. En los de un solo músculo se evita ir a 4 o 5 pelados: mejor más repeticiones con el ligero */
+const mePeso = (Q, ob, I) => { const F = m => Q.filter(q => q.R >= m).sort((x, y) => Math.abs(Math.log(x.R / ob)) - Math.abs(Math.log(y.R / ob)))[0]; return F(I ? 8 : 5) || F(4.8); };
 /* peso y repeticiones para un ejercicio con lo que hay */
 function meCarga(id, M, C){
   const a = meOk(id, M), t = exType(id), k = a.find(x => ['man', 'rus', 'gom', 'moc', 'bar'].includes(x)), I = ME[id].i;
@@ -8342,7 +8354,7 @@ function meCarga(id, M, C){
   const L = meKgs(k, M).filter(x => x > 0).sort((x, y) => x - y); if (!L.length) return {no: 1}; const P = ME[id].p[0];
   if (k === 'gom') { const g = ['sq', 'hp', 'th', 'ph', 'gl'].includes(P) ? L.length - 1 : ['pv', 'tri'].includes(P) ? (L.length - 1) / 2 | 0 : 0; return {kg: L[g], reps: I ? '15-20' : '12-20', R: null, ks: L}; }
   const ob = I ? 17 : 13, Q = L.map(kg => ({kg, R: meReps(id, kg, C)})); if (Q[0].R == null) return {kg: I ? L[0] : L[L.length - 1], reps: ME_CO[id] || (I ? '12-15' : '10-15'), R: null, ks: L};
-  const O = Q.filter(q => q.R >= 4.8).sort((x, y) => Math.abs(Math.log(x.R / ob)) - Math.abs(Math.log(y.R / ob)))[0]; if (!O) return {kg: L[0], R: Q[0].R, no: 1};
+  const O = mePeso(Q, ob, I); if (!O) return {kg: L[0], R: Q[0].R, no: 1};
   if (O.R > 30) return {kg: O.kg, reps: O.R > 48 ? '20-30' : '15-25', R: O.R, lig: 1, ks: L}; const b = meRango(O.R); return {kg: O.kg, reps: b.join('-'), R: O.R, ks: L};
 }
 /* azar con semilla: «Otra versión» cambia el entreno, y el mismo número da siempre el mismo */
@@ -8363,8 +8375,18 @@ const ME_U = new Set('rmu cco teu pnm ptr gob pm1 pgd ssu pov kbs'.split(' ')), 
 function meNota(x, M){
   const N = [], a = meOk(x.id, M) || []; if (x.uno) N.push(ME_PI.has(x.id) ? 'coge la mancuerna con las dos manos' : 'con una sola: un brazo y luego el otro');
   if (a.includes('sil')) N.push(['kfe', 'kfp', 'kbu', 'bul', 'sub', 'kfi'].includes(x.id) ? 'con una silla firme, contra la pared' : x.id === 'rmu' ? 'apoya la mano en una silla firme' : x.id === 'kdx' ? 'sube con ayuda de la silla' : 'sentado en una silla'); else if (!M.ban && ['phm', 'arn', 'pnm'].includes(x.id)) N.push('de pie, con el abdomen firme');
-  if (x.c.lig) N.push(exType(x.id) === 'w' ? 'pesa poco: baja en 4 segundos' : 'te sobra fuerza: baja en 4 segundos'); return N;
+  if (x.c.lig) N.push(exType(x.id) === 'w' ? 'pesa poco: baja en 4 segundos' : 'te sobra fuerza: baja en 4 segundos'); const m = meMenos(x); if (m) N.push(TR(`en la última, sigue con ${n1(m)} kg sin descansar`)); return N;
 }
+/* el peso va justo y hay uno más ligero: la última serie se alarga con él */
+const meMenos = x => x.c && x.c.R != null && x.c.R < 10.5 && x.kg && ['man', 'rus'].includes((exGet(x.id) || {}).eq) ? (x.ks || x.c.ks || []).filter(k => k < x.kg * .8).pop() || 0 : 0;
+/* ----- un ejercicio de tu rutina con los kilos que tienes: el peso que mejor cuadra con sus repeticiones y, si no cuadra, otras repeticiones ----- */
+function meHoy(id, reps, M, C){
+  const L = meKgs('man', M).filter(x => x > 0).sort((x, y) => x - y); if (!L.length) return null; const g = parseRange(reps) || [10, 12], ob = (g[0] + g[1]) / 2 + 3, u = exMus(id), I = ME[id] ? ME[id].i : u.p.length + u.s.length < 2, Q = L.map(kg => ({kg, R: meReps(id, kg, C)}));
+  if (Q[0].R == null) return {kg: I ? L[0] : L[L.length - 1], reps, R: null, ks: L}; const O = mePeso(Q, ob, I); if (!O) return {kg: L[0], R: Q[0].R, no: 1};
+  if (O.R > 30) return {kg: O.kg, reps: O.R > 48 ? '20-30' : '15-25', R: O.R, lig: 1, I, ks: L}; return {kg: O.kg, reps: O.R >= g[1] + .5 && O.R <= g[1] + 7 ? reps : meRango(O.R).join('-'), R: O.R, I, ks: L};
+}
+/* las mancuernas de casa, para la próxima vez */
+const ME_MK = 'novalift-mancuernas', meMios = () => { let M = null; try { M = JSON.parse(lsg(ME_MK) || 'null'); } catch (e) { /* nada */ } if (!M || !M.man) M = ((meLee() || {}).M || {}).man ? meLee().M : (meSit().find(x => x.M.man) || {}).M; M = meLimpia(M || {}); return M.man ? {man: M.man, ...(M.par ? {par: 1} : {}), ...(M.reg ? {reg: 1} : {}), ...(M.ban ? {ban: 1} : {}), ...(M.inc ? {inc: 1} : {})} : {man: [], par: 1}; }, meMiosPon = K => { if (K && K.man && K.man.length) lss(ME_MK, JSON.stringify(meLimpia(K))); };
 const meDesc = (p, id, T) => { const e = ME[id]; return p === 'co' || p === 'gem' ? 45 : p === 'ca' ? 60 : e.i ? 60 : T <= 20 ? 60 : T <= 30 ? 75 : ['sq', 'hp', 'lu', 'ph', 'th', 'tv'].includes(p) ? 90 : 75; };
 /* parejas sin descanso cuando hay poco tiempo: dos ejercicios seguidos que no comparten músculo */
 function mePares(L){ for (const e of L) delete e.sn; for (let i = 0; i + 1 < L.length; i++) { const a = exMus(L[i].id), b = exMus(L[i + 1].id), A = [...a.p, ...a.s]; if (exType(L[i].id) === 'c' || exType(L[i + 1].id) === 'c' || b.p.some(m => A.includes(m)) || a.p.some(m => b.s.includes(m))) continue; L[i].sn = 1; i++; } return L; }
@@ -8377,7 +8399,7 @@ function meDia(s, C, P, antes, d){
   /* si ha quedado algo de sitio: una zona más o una serie más en los primeros */
   if (L.length < tope) for (const p of P) { if (L.length >= tope) break; if (!L.some(e => e.p === p)) pon(p, 2); }
   L.sort((a, b) => (a.p === 'ca' ? 2 : a.p === 'co' && s.F !== 'abd' ? 1 : 0) - (b.p === 'ca' ? 2 : b.p === 'co' && s.F !== 'abd' ? 1 : 0)); if (par) mePares(L);
-  for (let v = 0; v < 2; v++) for (const e of L) if (exType(e.id) !== 'c' && e.sets < 4 && e.id !== 'sup' && meDur(L) < T - 2) { e.sets++; if (e.sn) { const n = L[L.indexOf(e) + 1]; if (n && n.sets < e.sets) n.sets = e.sets; } if (meDur(L) > T + 1.5) { e.sets--; if (e.sn) L[L.indexOf(e) + 1].sets = e.sets; } }
+  for (let v = 0; v < 2; v++) for (const e of [...L].sort((a, b) => (b.c.lig && !ME[b.id].i ? 1 : 0) - (a.c.lig && !ME[a.id].i ? 1 : 0))) if (exType(e.id) !== 'c' && e.sets < 4 && e.id !== 'sup' && meDur(L) < T - 2) { e.sets++; if (e.sn) { const n = L[L.indexOf(e) + 1]; if (n && n.sets < e.sets) n.sets = e.sets; } if (meDur(L) > T + 1.5) { e.sets--; if (e.sn) L[L.indexOf(e) + 1].sets = e.sets; } }
   return {L, falta: falta.filter(z => !L.some(e => ME_N[e.p] === z))};
 }
 const meToca = () => { const r = nextRoutine(); if (!r) return null; const n = {}, P = []; for (const e of r.ex) { const x = exGet(e.id), g = x && ME_G[x.g]; if (!g) continue; const k = n[x.g] = (n[x.g] || 0) + 1; if (k <= g.length) P.push(g[k - 1]); } return P.length ? {r, P} : null; };
@@ -8403,13 +8425,25 @@ function meSheet(){
   openSheet({kind: 'med1', cls: 'tall', st: {...s, Z: hoyLee(), v: 0, mas: 0, tx: {man: meTxt(s.M.man), rus: meTxt(s.M.rus)}}, render: meRender});
 }
 const meChip = (a, k, on, l, i = '') => `<button class="chip" data-a="${a}" data-k="${k}" aria-pressed="${!!on}">${i ? ic(i) : ''}${esc(l)}</button>`;
+/* los pesos se marcan con botones: se ve de un vistazo con cuáles cuenta la app */
+const ME_PES = {man: [2, 3, 4, 5, 6, 8, 10, 12, 15, 20], rus: [4, 6, 8, 10, 12, 16, 20, 24]}, meY = L => L.length > 1 ? `${L.slice(0, -1).map(n1).join(', ')} y ${n1(L[L.length - 1])}` : L.map(n1).join('');
+const meMat = o => o.kind === 'hoy' ? o.st.K : o.st.M;
+function mePesas(k, M, st){
+  const S1 = M[k] || [], L = [...new Set([...ME_PES[k], ...S1])].sort((a, b) => a - b);
+  return `<div class="mepk"><p class="melb">¿Qué pesos tienes? <span class="muted">Marca todos</span></p><div class="chips wrap" role="group" aria-label="Kilos">${L.map(v => `<button class="chip" data-a="mePe" data-k="${k}" data-v="${v}" aria-pressed="${S1.includes(v)}">${n1(v)} kg</button>`).join('')}<button class="chip" data-a="mePeO" data-k="${k}" aria-expanded="${st.otro === k}">Otro peso</button></div>${st.otro === k ? `<div class="mepo"><input class="in" inputmode="decimal" data-f="mePeT" data-k="${k}" placeholder="Ej.: 7,5" aria-label="Otro peso, en kilos" autocomplete="off" enterkeyhint="done"><button class="btn sec" data-a="mePeA" data-k="${k}">Añadir</button></div>` : ''}${S1.length ? `<small class="muted">Solo usaré ${S1.length > 1 ? 'las' : 'la'} de ${meY(S1)} kg. Las series y las repeticiones salen de ahí.</small>` : ''}</div>`;
+}
+const meManc = (M, st) => `<div class="medc"><b>Mancuernas</b><div class="seg3 mes2" role="group" aria-label="Cuántas mancuernas">${[[1, 'Un par de cada'], [0, 'Una de cada']].map(([v, l]) => `<button data-a="mePar" data-v="${v}" aria-pressed="${!!M.par === !!v}" aria-selected="${!!M.par === !!v}">${l}</button>`).join('')}</div>${M.reg ? `<label class="f">¿Hasta cuántos kilos llegan?<input class="in" inputmode="decimal" data-f="meKg" data-k="man" value="${esc(st.tx && st.tx.man != null ? st.tx.man : meTxt(M.man))}" placeholder="10" autocomplete="off" enterkeyhint="done"><small class="muted">El peso máximo de cada mancuerna.</small></label>` : mePesas('man', M, st)}<label class="row med"><span>Se les puede cambiar el peso<small class="muted">Son de discos o ajustables</small></span><input type="checkbox" data-f="meSw" data-k="reg"${M.reg ? ' checked' : ''}></label>${st.K ? `<label class="row med"><span>Tengo un banco</span><input type="checkbox" data-f="meSw" data-k="ban"${M.ban ? ' checked' : ''}></label>${M.ban ? `<label class="row med"><span>El banco se inclina</span><input type="checkbox" data-f="meSw" data-k="inc"${M.inc ? ' checked' : ''}></label>` : ''}` : ''}</div>`;
+A.mePe = (t, ev, o) => { const M = meMat(o), k = t.dataset.k, v = +t.dataset.v, L = M[k] || []; M[k] = L.includes(v) ? L.filter(x => x !== v) : [...L, v].sort((a, b) => a - b).slice(0, 12); mePin(o); };
+A.mePeO = (t, ev, o) => { const k = t.dataset.k; o.st.otro = o.st.otro === k ? '' : k; mePin(o); const i = $(`[data-f=mePeT][data-k=${k}]`, o.el); if (i) i.focus(); };
+FI.mePeT = (t, ev, o) => { o.st.otx = t.value; };
+A.mePeA = (t, ev, o) => { const M = meMat(o), k = t.dataset.k, L = meNums(o.st.otx); if (!L.length) { toast('Escribe un peso, por ejemplo 7,5'); return; } M[k] = [...new Set([...(M[k] || []), ...L])].sort((a, b) => a - b).slice(0, 12); o.st.otro = o.st.otx = ''; mePin(o); };
 function meDetalle(s){
-  const M = s.M, O = [], kg = (k, l, n) => `<label class="f">${l}<input class="in" inputmode="decimal" data-f="meKg" data-k="${k}" value="${esc(s.tx[k] == null ? '' : s.tx[k])}" placeholder="10" autocomplete="off" enterkeyhint="done"><small class="muted">${n}</small></label>`;
-  if (M.man) O.push(`<div class="medc"><b>Mancuernas</b><div class="seg3 mes2" role="group" aria-label="Cuántas mancuernas">${[[1, 'Un par'], [0, 'Solo una']].map(([v, l]) => `<button data-a="mePar" data-v="${v}" aria-pressed="${!!M.par === !!v}" aria-selected="${!!M.par === !!v}">${l}</button>`).join('')}</div>${kg('man', M.reg ? '¿Hasta cuántos kilos llegan?' : '¿De cuántos kilos es cada una?', M.reg ? 'El peso máximo de cada mancuerna.' : 'Si tienes varios pesos, sepáralos con comas: 5, 10, 15.')}<label class="row med"><span>Se les puede cambiar el peso</span><input type="checkbox" data-f="meSw" data-k="reg"${M.reg ? ' checked' : ''}></label></div>`);
+  const M = s.M, O = [];
+  if (M.man) O.push(meManc(M, s));
   if (M.ban) O.push(`<div class="medc"><label class="row med"><span><b>El banco se inclina</b></span><input type="checkbox" data-f="meSw" data-k="inc"${M.inc ? ' checked' : ''}></label></div>`);
   if (M.gom) O.push(`<div class="medc"><b>Goma elástica</b><div class="chips wrap" role="group" aria-label="Dureza de la goma">${meGom.map(([v, l]) => `<button class="chip" data-a="meGo" data-v="${v}" aria-pressed="${M.gom.includes(v)}">${l}</button>`).join('')}</div><small class="muted">Marca todas las que tengas. Mejor larga o con asas: las cortas de tobillo no valen.</small></div>`);
   if (M.moc) O.push(`<div class="medc"><b>Mochila cargada</b><div class="gust me"><button class="sb" data-a="meMo" data-d="-1" aria-label="Un kilo menos">−</button><span><b>${n0(M.moc)}</b><small>kg</small></span><button class="sb" data-a="meMo" data-d="1" aria-label="Un kilo más">+</button></div><small class="muted">Con botellas de agua o libros: 1 litro es 1 kilo. Mira que las asas aguanten.</small></div>`);
-  if (M.rus) O.push(`<div class="medc"><b>Pesa rusa</b>${kg('rus', '¿De cuántos kilos?', 'Si tienes varias, sepáralas con comas: 8, 16.')}</div>`);
+  if (M.rus) O.push(`<div class="medc"><b>Pesa rusa</b>${mePesas('rus', M, s)}</div>`);
   if (M.bar) O.push(`<div class="medc"><b>Barra y discos</b><label class="f">Kilos en total, con la barra<input class="in" inputmode="decimal" data-f="meBar" value="${esc(ins(M.bar))}" autocomplete="off"></label><label class="row med"><span>Tengo soportes para la barra<small class="muted">Sin ellos no te propongo press de banca ni sentadilla con barra.</small></span><input type="checkbox" data-f="meSw" data-k="sop"${M.sop ? ' checked' : ''}></label></div>`);
   return O.length ? `<div class="medd">${O.join('')}</div>` : '';
 }
@@ -8429,12 +8463,13 @@ function meRender(o){
 const mePin = o => { const b = $('.shb', o.el), y = b ? b.scrollTop : 0; renderSheet(o); const c = $('.shb', o.el); if (c) c.scrollTop = y; };
 A.meSi = (t, ev, o) => { const s = o.st, k = t.dataset.k, x = meSit().find(q => q.id === k) || (z => z && {M: z[3]})(ME_SIT.find(q => q[0] === k)); if (!x) return; s.k = k; s.M = clone(x.M); s.tx = {man: meTxt(s.M.man), rus: meTxt(s.M.rus)}; mePin(o); };
 A.meMa = (t, ev, o) => { const s = o.st, k = t.dataset.k, M = s.M; if (M[k]) { delete M[k]; if (k === 'man') { delete M.par; delete M.reg; } if (k === 'ban') delete M.inc; if (k === 'bar') delete M.sop; } else { M[k] = k === 'man' ? [10] : k === 'rus' ? [12] : k === 'gom' ? [15] : k === 'moc' ? 8 : k === 'bar' ? 40 : 1; if (k === 'man') M.par = 1; if (k === 'man' || k === 'rus') s.tx[k] = meTxt(M[k]); } mePin(o); };
-A.mePar = (t, ev, o) => { if (+t.dataset.v) o.st.M.par = 1; else delete o.st.M.par; mePin(o); };
+A.mePar = (t, ev, o) => { const M = meMat(o); if (+t.dataset.v) M.par = 1; else delete M.par; mePin(o); };
 A.meGo = (t, ev, o) => { const M = o.st.M, v = +t.dataset.v, L = M.gom.includes(v) ? M.gom.filter(x => x !== v) : [...M.gom, v].sort((a, b) => a - b); if (L.length) M.gom = L; else delete M.gom; mePin(o); };
 A.meMo = (t, ev, o) => { o.st.M.moc = clamp((+o.st.M.moc || 8) + +t.dataset.d, 1, 40); mePin(o); };
-FI.meKg = (t, ev, o) => { const k = t.dataset.k, L = meNums(t.value); o.st.tx[k] = t.value; o.st.M[k] = L; };
+FI.meKg = (t, ev, o) => { const k = t.dataset.k, L = meNums(t.value); (o.st.tx = o.st.tx || {})[k] = t.value; meMat(o)[k] = L; };
+FC.meKg = (t, ev, o) => { if (o.kind === 'hoy') mePin(o); };
 FI.meBar = (t, ev, o) => { const v = num(t.value); o.st.M.bar = v > 0 ? Math.min(300, v) : .1; };
-FC.meSw = (t, ev, o) => { const k = t.dataset.k; if (t.checked) o.st.M[k] = 1; else delete o.st.M[k]; mePin(o); };
+FC.meSw = (t, ev, o) => { const k = t.dataset.k, M = meMat(o); if (t.checked) M[k] = 1; else { delete M[k]; if (k === 'ban') delete M.inc; } if (k === 'reg') { if (t.checked && M.man && M.man.length > 1) M.man = M.man.slice(-1); (o.st.tx = o.st.tx || {}).man = meTxt(M.man); } mePin(o); };
 FC.meQ = (t, ev, o) => { o.st.q = t.checked ? 1 : 0; };
 A.meT = (t, ev, o) => { o.st.T = +t.dataset.k; mePin(o); }; A.meF = (t, ev, o) => { o.st.F = t.dataset.k; mePin(o); }; A.meD = (t, ev, o) => { o.st.D = +t.dataset.k; mePin(o); }; A.meMas = (t, ev, o) => { o.st.mas = 1; mePin(o); };
 A.meZ = (t, ev, o) => { const z = t.dataset.k, Z = o.st.Z; o.st.Z = Z.includes(z) ? Z.filter(x => x !== z) : [...Z, z]; o.st.mas = 1; lss(HOY_LS, o.st.Z.length ? JSON.stringify({z: o.st.Z, t: Date.now()}) : ''); mePin(o); };
@@ -8446,7 +8481,7 @@ A.meGuar = (t, ev, o) => { const x = S.sit.find(q => q.id === o.st.k); if (x) { 
 A.meBor = (t, ev, o) => { const a = S.sit, k = o.st.k; S.sit = a.filter(q => q.id !== k); o.st.k = ''; touchS(); mePin(o); toast('Sitio borrado', () => { S.sit = a; o.st.k = k; touchS(); if (o.el.isConnected) mePin(o); }); };
 /* ----- pantalla 2: el entreno ----- */
 A.meGo1 = (t, ev, o) => {
-  const s = o.st, M = s.M; for (const [k, l] of [['man', 'las mancuernas'], ['rus', 'la pesa rusa']]) if (M[k] && !M[k].length) { const i = $(`[data-f=meKg][data-k=${k}]`, o.el); toast(`Escribe los kilos de ${l}`); if (i) i.focus(); return; }
+  const s = o.st, M = s.M; for (const [k, l] of [['man', 'las mancuernas'], ['rus', 'la pesa rusa']]) if (M[k] && !M[k].length) { const i = $(`[data-f=meKg][data-k=${k}], [data-a=mePe][data-k=${k}]`, o.el); toast(`Marca los kilos de ${l}`); if (i) i.focus(); return; }
   if (M.bar && M.bar < 5) { toast('Escribe los kilos de la barra'); return; } s.M = meLimpia(M); s.v = 0; meGuarda(s); const P = mePlan(s); if (!P.D.some(d => d.L.length)) { toast('Con eso no sale ningún ejercicio. Quita alguna molestia o añade material'); return; }
   openSheet({kind: 'med2', cls: 'tall', st: {s, D: P.D, C: P.C, d: 0}, render: meVer});
 };
@@ -8470,15 +8505,25 @@ A.meCam = (t, ev, o) => {
 };
 const meEx = L => L.map(e => ({id: e.id, sets: e.sets, reps: e.reps, rest: e.rest, ...(e.sn ? {sn: 1} : {}), ...(e.kg ? {kg: e.kg, ...(e.ks && e.ks.length > 1 ? {ks: e.ks} : {})} : {})}));
 A.meEste = (t, ev, o) => { const {s, D, d} = o.st, L = meEx(D[d].L), n = `${meNom(s)} · ${meFTx(D.length === 4 && s.F === 'todo' ? D[d].f : s.F).toLowerCase()}`, no = [...(s.q ? ['jj'] : []), ...(s.M.bfi ? [] : ['scp']), ...s.Z.flatMap(z => (HOY_W[z] || '').split(' '))]; closeAll(); wStart(null, null, {L, n, no}); };
-A.meSave = (t, ev, o) => {
-  const {s, D} = o.st, b = meNom(s), us = new Set(routines().map(r => r.n)), nom = i => { const a = D.length > 1 ? `${b} ${'ABCD'[i]}` : b; let n = a, k = 2; while (us.has(n)) n = `${a} (${k++})`; us.add(n); return n; };
-  matR(); const antes = clone(S.rout), nue = D.map((x, i) => { const r = {id: 'r' + uid(), n: nom(i), ex: meEx(x.L)}, g = isCalM() ? 'c' : rGuess(r); if (g) r.m = g; return r; }); S.rout = [...S.rout, ...nue]; touchS(); closeAll(); go('entreno'); jumpTo('rutinas');
+A.meSave = (t, ev, o) => { const {s, D} = o.st, b = meNom(s); meRut(D.map((x, i) => [D.length > 1 ? `${b} ${'ABCD'[i]}` : b, x.L])); };
+function meRut(Q){
+  const us = new Set(routines().map(r => r.n)), nom = a => { let n = a, k = 2; while (us.has(n)) n = `${a} (${k++})`; us.add(n); return n; };
+  matR(); const antes = clone(S.rout), nue = Q.map(([a, L]) => { const r = {id: 'r' + uid(), n: nom(a), ex: meEx(L)}, g = isCalM() ? 'c' : rGuess(r); if (g) r.m = g; return r; }); S.rout = [...S.rout, ...nue]; touchS(); closeAll(); go('entreno'); jumpTo('rutinas');
   toast(nue.length > 1 ? 'Rutinas guardadas' : 'Rutina guardada', () => { for (const r of nue) tomb('r', r.id); S.rout = antes; touchS(); render(); });
-};
-/* al entrenar con peso fijo, el consejo no propone kilos que no tienes */
+}
+/* al entrenar con peso fijo, el consejo no propone kilos que no tienes ni un salto que no te va a salir (de 5 a 10 kg es el doble) */
+const meNext = (kg, ks, L) => { const n = (ks || []).find(k => k > kg + .01), m = Math.max(...L); if (!n) return null; const r = 30 * (kg * (1 + Math.min(m, 15) / 30 + Math.max(0, Math.min(m, 40) - 15) / 45) / n - 1); return r >= 4.5 ? {n, r: Math.round(r)} : null; };
 function meCo(e){
-  const a = coHist(e.id, exType(e.id), ED && ED.w.id)[0], g = parseRange(e.reps); if (!a || !g || exType(e.id) !== 'w' || Math.abs(a.kg - e.fx) > .01) return null; const n = (e.ks || []).find(k => k > e.fx + .01);
-  if (!a.r.every(r => r >= g[1])) return {t: 'repite', corto: 'una repetición más'}; return n ? {t: 'sube', kg: n, tit: meKgTx({id: e.id, kg: n}), por: `Llegaste a ${g[1]} en todas. Ya puedes con el siguiente peso que tienes.`} : {t: 'repite', corto: 'baja más lento: 4 segundos'};
+  const a = coHist(e.id, exType(e.id), ED && ED.w.id)[0], g = parseRange(e.reps); if (!a || !g || exType(e.id) !== 'w' || Math.abs(a.kg - e.fx) > .01) return null; const n = meNext(e.fx, e.ks, a.r), m = (e.ks || []).filter(k => k < e.fx - .01).pop();
+  if (m && Math.max(...a.r) < Math.min(5, g[0])) return {t: 'baja', kg: m, tit: meKgTx({id: e.id, kg: m}), por: `Con ${n1(e.fx)} kg te quedaste en ${Math.max(...a.r)}. Haz más repeticiones con menos peso.`};
+  if (!a.r.every(r => r >= g[1])) return {t: 'repite', corto: 'una repetición más'};
+  return n ? {t: 'sube', kg: n.n, tit: meKgTx({id: e.id, kg: n.n}), por: n.r < g[0] ? `Llegaste a ${g[1]} en todas. Con ${n1(n.n)} kg te saldrán unas ${n.r}, y es normal: hay mucho salto.` : `Llegaste a ${g[1]} en todas. Ya puedes con el siguiente peso que tienes.`} : {t: 'repite', corto: 'baja más lento: 4 segundos'};
+}
+/* rutina guardada con sus kilos: sigue por donde ibas. Si ya usas otro de tus pesos, ese; si has llegado al tope y el siguiente aún es mucho, más repeticiones */
+function meSig(e){
+  const g = parseRange(e.reps); if (!(e.kg > 0) || !g || exType(e.id) !== 'w') return e; const a = coHist(e.id, 'w')[0]; if (!a || Date.now() - a.f > 120 * 864e5) return e; const ks = e.ks || [e.kg], c = ks.find(k => Math.abs(k - a.kg) < .01);
+  if (!c) return e; if (Math.abs(c - e.kg) > .01) return {...e, kg: c, reps: meRango(Math.max(...a.r) + 1).join('-')};
+  if (!a.r.every(r => r >= g[1]) || meNext(c, ks, a.r)) return e; const b = ME_B.find(q => q[1] > g[1]); return b ? {...e, reps: b.join('-')} : e;
 }
 const meCard = () => LIVE.w ? '' : `<button class="card medk" data-a="meAbre"><span class="medi">${ic('casa')}</span><span><b>¿Hoy no vas al gimnasio?</b><small>Te monto un entreno con lo que tengas en casa o de viaje</small></span>${ic('right')}</button>`;
 A.meAbre = (t, ev, o) => { if (o) closeSheet(o); meSheet(); };
@@ -8551,8 +8596,9 @@ function anioCard(){ const h = new Date(), a = anioDe(h), md = (h.getMonth() + 1
 SECTIONS.push({t: 'Tu año en Novalift', k: 'año anual resumen 2026 2027 recap estadisticas compartir', ic: 'anio', fn: () => anioSheet()});
 
 /* ===== novedades de la versión y licencias ===== */
-const NOV_V = '23', NOV_LS = 'novalift-novedades';
+const NOV_V = '24', NOV_LS = 'novalift-novedades';
 const NOVS = [
+  ['dumb', 'Tu rutina, con tus mancuernas', '¿En casa solo tienes de 5 y de 10 kg? Márcalas y te digo cuál usar en cada ejercicio, con cuántas series y repeticiones.', () => hoyManc(), 'e'],
   ['casa', 'Entrena con lo que tengas', '¿En casa con unas mancuernas y un banco, o de viaje sin nada? Dime qué tienes, con sus kilos, y te monto el entreno.', () => { go('entreno'); meSheet(); }, 'e'],
   ['goma', '15 ejercicios para casa y viaje', 'Con goma elástica, con una mochila cargada y con mancuernas sin banco, con su animación en 3D.', () => { go('maquinas'); MQ.eq = 'gom'; render(); }, 'e'],
   ['hoyr', 'Adapta la rutina a tu día', '¿Solo tienes media hora, vas cansado o te molesta el hombro? La acorto, la suavizo o te cambio los ejercicios.', () => { go('entreno'); hoySheet(); }, 'e'],
